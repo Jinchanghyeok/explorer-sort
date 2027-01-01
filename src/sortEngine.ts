@@ -1,7 +1,7 @@
 import * as micromatch from 'micromatch';
 import * as vscode from 'vscode';
 import * as path from 'path';
-import { SortRule, PriorityRule, FileTreeItem } from './types';
+import { SortRule, PriorityRule, FileTreeItem, DefaultSort } from './types';
 
 /**
  * 정렬 엔진 클래스
@@ -14,7 +14,7 @@ export class SortEngine {
     items: FileTreeItem[],
     rules: SortRule[],
     parentPath: string,
-    defaultSort: 'name' | 'type' | 'modified' | 'gitStatus'
+    defaultSort: DefaultSort
   ): FileTreeItem[] {
     // 각 아이템에 우선순위 계산
     const itemsWithPriority = items.map(item => {
@@ -102,39 +102,39 @@ export class SortEngine {
   ): boolean {
     try {
       // Match a module entry file, e.g. users/users.tsx.
-      const folderNameMatch = condition.match(/^\s*name\.equalToFolderNameAndEndsWith\(\s*['"]([^'"]+)['"]\s*\)\s*$/);
+      const folderNameMatch = condition.match(/^\s*name\.equalToFolderNameAndEndsWith\(\s*(['"])([^'"]+)\1\s*\)\s*$/);
       if (folderNameMatch) {
-        return itemType === 'file' && itemName === parentName + folderNameMatch[1];
+        return itemType === 'file' && itemName === parentName + folderNameMatch[2];
       }
 
       // name === 'app' 형태의 조건 파싱
-      const nameMatch = condition.match(/name\s*===\s*['"]([^'"]+)['"]/);
+      const nameMatch = condition.match(/^\s*name\s*===\s*(['"])([^'"]+)\1\s*$/);
       if (nameMatch) {
-        return itemName === nameMatch[1];
+        return itemName === nameMatch[2];
       }
       
       // type === 'directory' 형태의 조건
-      const typeMatch = condition.match(/type\s*===\s*['"]([^'"]+)['"]/);
+      const typeMatch = condition.match(/^\s*type\s*===\s*(['"])(file|directory)\1\s*$/);
       if (typeMatch) {
-        return itemType === typeMatch[1];
+        return itemType === typeMatch[2];
       }
       
       // name.startsWith('test') 형태
-      const startsWithMatch = condition.match(/name\.startsWith\(['"]([^'"]+)['"]\)/);
+      const startsWithMatch = condition.match(/^\s*name\.startsWith\(\s*(['"])([^'"]+)\1\s*\)\s*$/);
       if (startsWithMatch) {
-        return itemName.startsWith(startsWithMatch[1]);
+        return itemName.startsWith(startsWithMatch[2]);
       }
       
       // name.endsWith('.ts') 형태
-      const endsWithMatch = condition.match(/name\.endsWith\(['"]([^'"]+)['"]\)/);
+      const endsWithMatch = condition.match(/^\s*name\.endsWith\(\s*(['"])([^'"]+)\1\s*\)\s*$/);
       if (endsWithMatch) {
-        return itemName.endsWith(endsWithMatch[1]);
+        return itemName.endsWith(endsWithMatch[2]);
       }
       
       // name.includes('component') 형태
-      const includesMatch = condition.match(/name\.includes\(['"]([^'"]+)['"]\)/);
+      const includesMatch = condition.match(/^\s*name\.includes\(\s*(['"])([^'"]+)\1\s*\)\s*$/);
       if (includesMatch) {
-        return itemName.includes(includesMatch[1]);
+        return itemName.includes(includesMatch[2]);
       }
       
       return false;
@@ -150,7 +150,7 @@ export class SortEngine {
   private static defaultComparator(
     a: FileTreeItem,
     b: FileTreeItem,
-    sortType: 'name' | 'type' | 'modified' | 'gitStatus'
+    sortType: DefaultSort
   ): number {
     switch (sortType) {
       case 'name':
@@ -161,6 +161,10 @@ export class SortEngine {
         return extA.localeCompare(extB) || a.originalName.localeCompare(b.originalName);
       case 'gitStatus':
         return (b.gitStatusRank ?? 0) - (a.gitStatusRank ?? 0) || a.originalName.localeCompare(b.originalName);
+      case 'size':
+        return (a.type === 'file' ? (b.sizeBytes ?? 0) - (a.sizeBytes ?? 0) : 0) || a.originalName.localeCompare(b.originalName);
+      case 'created':
+        return (b.birthtimeMs ?? 0) - (a.birthtimeMs ?? 0) || a.originalName.localeCompare(b.originalName);
       case 'modified':
         return (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0) || a.originalName.localeCompare(b.originalName);
       default:

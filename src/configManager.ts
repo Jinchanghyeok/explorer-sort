@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { ExplorerSortConfig, FileNestingPattern, SortRule } from "./types";
+import { DefaultSort, ExplorerSortConfig, FileNestingPattern, SortRule } from "./types";
 
 /**
  * VS Code 설정 관리 클래스
@@ -14,8 +14,9 @@ export class ConfigManager {
     const config = vscode.workspace.getConfiguration(this.CONFIG_SECTION);
 
     return {
+      gitFilter: config.get<import("./gitService").GitFilter>("git.filter", "all"),
       rules: config.get<SortRule[]>("rules", []),
-      defaultSort: config.get<"name" | "type" | "modified" | "gitStatus">(
+      defaultSort: config.get<DefaultSort>(
         "defaultSort",
         "name",
       ),

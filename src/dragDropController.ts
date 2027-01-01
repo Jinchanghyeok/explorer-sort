@@ -3,10 +3,10 @@ import * as vscode from "vscode";
 import { ConfigManager } from "./configManager";
 import { I18n } from "./i18n";
 import { FileTreeItem } from "./types";
-import { validateTransfer } from "./fileOperations";
+import { validateTransfer, copyItem, topLevelPaths, isWorkspaceEntry, isWorkspaceDirectory } from "./fileOperations";
 
 export class DragDropController implements vscode.TreeDragAndDropController<FileTreeItem> {
-  dropMimeTypes = ["application/vnd.code.tree.customFileSort"];
+  dropMimeTypes = ["application/vnd.code.tree.customFileSort", "text/uri-list"];
   dragMimeTypes = ["application/vnd.code.tree.customFileSort"];
 
   private treeProvider: any;
@@ -41,7 +41,14 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
     const transferItem = dataTransfer.get(
       "application/vnd.code.tree.customFileSort",
     );
-    if (!transferItem) return;
+    if (!transferItem) {
+      await this.copyExternalDrop(target, dataTransfer, token);
+      return;
+    }
+    if (token.isCancellationRequested) return;
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!root) return;
+    if (target && !isWorkspaceEntry(root, target.resourceUri.fsPath)) return;
 
     const dragData: Array<{
       uri: string;
@@ -49,9 +56,18 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
       originalName?: string;
     }> = transferItem.value;
     if (!Array.isArray(dragData) || dragData.length === 0) return;
+    const paths: string[] = [];
+    for (const entry of dragData) {
+      if (typeof entry?.uri !== "string") continue;
+      try {
+        const uri = vscode.Uri.parse(entry.uri);
+        if ((uri.scheme === "file" || !uri.scheme) && isWorkspaceEntry(root, uri.fsPath)) paths.push(uri.fsPath);
+      } catch { /* Invalid drop data. */ }
+    }
+    const sourceUris = topLevelPaths(paths).map(source => vscode.Uri.file(source));
+    if (!sourceUris.length) return;
 
     if (!target) {
-      const sourceUris = dragData.map((d) => vscode.Uri.parse(d.uri));
       await this.handleDropToRoot(sourceUris);
       return;
     }
@@ -59,7 +75,6 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
     const isFolderTarget = target.type === "directory";
 
     // 공통: 소스/부모 경로 수집
-    const sourceUris = dragData.map((d) => vscode.Uri.parse(d.uri));
     if (sourceUris.some(uri => uri.fsPath === target.resourceUri.fsPath)) return;
     const sourceParents = new Set(
       sourceUris.map((u) => path.dirname(u.fsPath)),
@@ -84,10 +99,11 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
       // 같은 경로(형제 폴더) → 이동을 첫 번째로 둔 QuickPick
       const picks = [
         I18n.t("dragDrop.moveToFolder"),
-        I18n.t("dragDrop.positionAboveFolder"),
-        I18n.t("dragDrop.positionBelowFolder"),
+        ...(sourceUris.length === 1
+          ? [I18n.t("dragDrop.positionAboveFolder"), I18n.t("dragDrop.positionBelowFolder")]
+          : []),
         I18n.t("dragDrop.cancel"),
-      ] as const;
+      ];
 
       const picked = await vscode.window.showQuickPick(
         picks as unknown as string[],
@@ -115,6 +131,50 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
 
     // 파일 대상 드롭 처리
     await this.handleFileTargetDrop(sourceUris, target, singleSourceParent);
+  }
+
+  private async copyExternalDrop(
+    target: FileTreeItem | undefined,
+    dataTransfer: vscode.DataTransfer,
+    token: vscode.CancellationToken,
+  ): Promise<void> {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!root || token.isCancellationRequested) return;
+    const dir = !target ? root : target.type === "directory"
+      ? target.resourceUri.fsPath : path.dirname(target.resourceUri.fsPath);
+    if (!isWorkspaceDirectory(root, dir)) return;
+    const uriList = dataTransfer.get("text/uri-list");
+    if (!uriList) return;
+    const paths: string[] = [];
+    try {
+      for (const line of (await uriList.asString()).split(/\r?\n/)) {
+        if (!line.trim() || line.startsWith("#")) continue;
+        const uri = vscode.Uri.parse(line.trim());
+        if (uri.scheme === "file" && !uri.authority && path.isAbsolute(uri.fsPath)) paths.push(uri.fsPath);
+      }
+    } catch { return; }
+    const sources = topLevelPaths(paths);
+    if (!sources.length || token.isCancellationRequested) return;
+    const copy = I18n.t("dragDrop.copyExternal");
+    const picked = await vscode.window.showQuickPick([copy, I18n.t("dragDrop.cancel")], {
+      placeHolder: I18n.t("dragDrop.selectAction"),
+    });
+    if (picked !== copy) return;
+    let copied = 0;
+    for (const source of sources) {
+      if (token.isCancellationRequested) break;
+      try {
+        if (!isWorkspaceDirectory(root, dir)) throw new Error(I18n.t("messages.invalidFilePath"));
+        copyItem(source, path.join(dir, path.basename(source)));
+        copied++;
+      } catch (error) {
+        vscode.window.showWarningMessage(I18n.t("dragDrop.moveFailed", path.basename(source), dir, String(error)));
+      }
+    }
+    if (copied) {
+      vscode.window.showInformationMessage(I18n.t("dragDrop.itemsCopied", String(copied), path.basename(dir)));
+      this.treeProvider?.refresh?.();
+    }
   }
 
   private async handleDropToRoot(sourceUris: vscode.Uri[]): Promise<void> {
@@ -146,6 +206,11 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
 
   private async moveUrisIntoFolder(sources: vscode.Uri[], targetFolder: vscode.Uri): Promise<void> {
     try {
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (!root || !isWorkspaceDirectory(root, targetFolder.fsPath)) {
+        vscode.window.showErrorMessage(I18n.t("dragDrop.cannotVerifyTarget"));
+        return;
+      }
       const stat = await vscode.workspace.fs.stat(targetFolder);
       if (!(stat.type & vscode.FileType.Directory)) {
         vscode.window.showErrorMessage(I18n.t("dragDrop.cannotVerifyTarget"));
@@ -166,6 +231,7 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
           continue;
         }
         try {
+          if (!isWorkspaceEntry(root, sourcePath)) throw new Error(I18n.t("messages.invalidFilePath"));
           validateTransfer(src.fsPath, dest.fsPath);
           await vscode.workspace.fs.rename(src, dest, { overwrite: false });
           moved++;
@@ -190,13 +256,20 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
     target: FileTreeItem,
     singleSourceParent: string | undefined,
   ): Promise<void> {
+    const targetParentPath = path.dirname(target.resourceUri.fsPath);
     if (sourceUris.length !== 1) {
-      vscode.window.showWarningMessage(I18n.t("dragDrop.singleFileOnly"));
+      const sourcesToMove = sourceUris.filter(uri => path.dirname(uri.fsPath) !== targetParentPath);
+      if (!sourcesToMove.length) {
+        vscode.window.showWarningMessage(I18n.t("dragDrop.singleFileOnly"));
+        return;
+      }
+      const move = I18n.t("dragDrop.moveMultiple");
+      const picked = await vscode.window.showQuickPick([move, I18n.t("dragDrop.cancel")]);
+      if (picked === move) await this.moveUrisIntoFolder(sourcesToMove, vscode.Uri.file(targetParentPath));
       return;
     }
 
     const sourceUri = sourceUris[0];
-    const targetParentPath = path.dirname(target.resourceUri.fsPath);
     const sourceParentPath = path.dirname(sourceUri.fsPath);
     const relativeTarget = path.relative(sourceUri.fsPath, targetParentPath);
     if (!relativeTarget || (relativeTarget !== ".." &&
@@ -264,6 +337,10 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
         path.join(targetDirUri.fsPath, path.basename(sourceUri.fsPath)),
       );
 
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (!root || !isWorkspaceEntry(root, sourceUri.fsPath) || !isWorkspaceDirectory(root, path.dirname(destUri.fsPath))) {
+        throw new Error(I18n.t("messages.invalidFilePath"));
+      }
       validateTransfer(sourceUri.fsPath, destUri.fsPath);
       await vscode.workspace.fs.rename(sourceUri, destUri, {
         overwrite: false,
@@ -297,6 +374,10 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
         path.join(targetParentPath, sourceFileName),
       );
 
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (!root || !isWorkspaceEntry(root, sourceUri.fsPath) || !isWorkspaceDirectory(root, path.dirname(destUri.fsPath))) {
+        throw new Error(I18n.t("messages.invalidFilePath"));
+      }
       validateTransfer(sourceUri.fsPath, destUri.fsPath);
       await vscode.workspace.fs.rename(sourceUri, destUri, {
         overwrite: false,

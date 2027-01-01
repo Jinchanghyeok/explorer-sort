@@ -97,3 +97,35 @@ function copyEntry(src: string, dest: string, stat: fs.Stats): void {
 export function copyItem(src: string, dest: string): void {
   copyEntry(src, dest, validateTransfer(src, dest));
 }
+
+// A selected directory already includes its descendants for file operations.
+export function topLevelPaths(paths: readonly string[]): string[] {
+  const unique = [...new Set(paths.map(p => path.resolve(p)))];
+  const directories = unique.filter(p => {
+    try { return fs.lstatSync(p).isDirectory(); }
+    catch { return false; }
+  });
+  return unique.filter(p => !directories.some(dir => dir !== p && isInside(dir, p)));
+}
+
+// Check the selected entry itself lexically, and its parent physically. The
+// entry may be a symlink (operating on the link is OK, on its outside target is not).
+export function isWorkspaceEntry(root: string, entry: string): boolean {
+  try {
+    const absolute = path.resolve(entry);
+    const relative = path.relative(root, absolute);
+    return !!relative && isInside(root, absolute) &&
+      isInside(fs.realpathSync(root), fs.realpathSync(path.dirname(absolute)));
+  } catch {
+    return false;
+  }
+}
+
+export function isWorkspaceDirectory(root: string, directory: string): boolean {
+  try {
+    return isInside(root, directory) && fs.statSync(directory).isDirectory() &&
+      isInside(fs.realpathSync(root), fs.realpathSync(directory));
+  } catch {
+    return false;
+  }
+}
