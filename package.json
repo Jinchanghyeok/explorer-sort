@@ -2,7 +2,7 @@
   "name": "explorer-sort",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "jinchanghyeok",
   "author": {
     "name": "Jin Chang",
@@ -437,7 +437,12 @@
           "default": [],
           "description": "%config.excludePatterns%",
           "examples": [
-            ["node_modules", "dist", "build", ".git"]
+            [
+              "node_modules",
+              "dist",
+              "build",
+              ".git"
+            ]
           ]
         },
         "explorerSort.respectGitignore": {
@@ -449,6 +454,66 @@
           "type": "boolean",
           "default": true,
           "description": "%config.respectVsCodeExclude%"
+        },
+        "explorerSort.viewTitle": {
+          "type": "string",
+          "default": "{folderName}_SORT",
+          "description": "%config.viewTitle%"
+        },
+        "explorerSort.fileNesting.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.fileNesting.enabled%"
+        },
+        "explorerSort.fileNesting.useNativePatterns": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.fileNesting.useNativePatterns%"
+        },
+        "explorerSort.fileNesting.patterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "parent": {
+                "type": "string",
+                "description": "Parent file glob pattern (supports * wildcard)"
+              },
+              "children": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Child file patterns (use ${capture} to reference the * from parent)"
+              }
+            },
+            "required": [
+              "parent",
+              "children"
+            ]
+          },
+          "default": [],
+          "description": "%config.fileNesting.patterns%",
+          "examples": [
+            [
+              {
+                "parent": "package.json",
+                "children": [
+                  "package-lock.json",
+                  "yarn.lock",
+                  ".npmrc"
+                ]
+              },
+              {
+                "parent": "*.ts",
+                "children": [
+                  "${capture}.js",
+                  "${capture}.d.ts",
+                  "${capture}.js.map"
+                ]
+              }
+            ]
+          ]
         }
       }
     }

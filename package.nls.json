@@ -99,5 +99,9 @@
   "config.showHiddenFiles": "Show hidden files",
   "config.excludePatterns": "Array of glob patterns for files/folders to exclude from the tree view",
   "config.respectGitignore": "Automatically respect .gitignore rules when showing files",
-  "config.respectVsCodeExclude": "Respect VS Code's files.exclude settings"
+  "config.respectVsCodeExclude": "Respect VS Code's files.exclude settings",
+  "config.viewTitle": "Explorer view title template. Use {folderName} as a placeholder for the workspace folder name.",
+  "config.fileNesting.enabled": "Enable file nesting — group related files under a parent file",
+  "config.fileNesting.useNativePatterns": "Use VS Code's built-in explorer.fileNesting.patterns instead of the custom patterns below",
+  "config.fileNesting.patterns": "File nesting patterns. Each entry has a parent glob and a list of child globs. Use ${capture} in children to reference the * wildcard from the parent pattern."
 }

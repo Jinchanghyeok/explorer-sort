@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Added
+
+- Opt-in file nesting using custom patterns or VS Code nesting patterns, including capture and filename placeholders.
+- Drag files and folders to the workspace root, with confirmation before moving and no overwriting.
+- Brazilian Portuguese localization and a configurable view title.
+
+### Fixed
+
+- Nested files remain visible with overlapping or cyclic rules; reveal and folder/file drop behavior distinguish visual nesting from filesystem paths.
+- Root and folder drops skip invalid moves and report only successful moves.
+- File operations reject collisions, escaped paths and moves/copies into descendants; copied symbolic links are preserved, and case-only renames are retained when the names refer to the same entry.
+- Modified sorting now uses file timestamps, and offset sorting preserves relative order for multiple matches.
+- Broken symbolic links and disappearing entries no longer hide the rest of a directory.
+
+Thanks to [Yuri Machado](https://github.com/Yuri-Machado-Luz) for the original contribution (#5).
+
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - Support `name.equalToFolderNameAndEndsWith('.ext')` in priority and offset rules to find module entry files (#7).
@@ -15,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Open images and other supported binary files in the default VS Code editor, including Open to the Side (#8).
 - Create files using nested relative paths, including missing parent directories, without overwriting existing files (#6).
+
 
 ## [0.1.5] - 2026-01-30
 
@@ -131,7 +152,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Condition expressions use regex-based parsing (limited to predefined patterns)
 - No automated tests yet (manual testing only)
 
-[unreleased]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.5...HEAD
+[unreleased]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.2...v0.1.4
 [0.1.2]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.1...v0.1.2

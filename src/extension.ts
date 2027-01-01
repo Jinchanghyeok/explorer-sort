@@ -4,8 +4,10 @@ import * as path from 'path';
 import { FileTreeProvider } from './fileTreeProvider';
 import { DragDropController } from './dragDropController';
 import { CutFileDecorationProvider } from './cutDecorationProvider';
+import { ConfigManager } from './configManager';
 import { I18n } from './i18n';
 import { FileTreeItem } from './types';
+import { copyItem, createFolder, relativeTarget, validateRename, validateTransfer } from './fileOperations';
 
 let clipboard: FileTreeItem | undefined;
 let clipboardMode: 'copy' | 'cut' | undefined;
@@ -13,15 +15,13 @@ let compareFile: vscode.Uri | undefined;
 let cutDecorationProvider: CutFileDecorationProvider;
 
 export function activate(context: vscode.ExtensionContext) {
-  console.log('🌍 VS Code Language:', vscode.env.language);
-  console.log('✨ Explorer Sort extension is being activated');
-
-  // 국제화 초기화
   I18n.init();
+  console.log(I18n.t('log.language', vscode.env.language));
+  console.log(I18n.t('log.activating'));
 
   const workspaceFolders = vscode.workspace.workspaceFolders;
   if (!workspaceFolders) {
-    console.warn('⚠️ No workspace folder found - extension will not initialize tree view');
+    console.warn(I18n.t('log.noWorkspace'));
     vscode.window.showWarningMessage(I18n.t('messages.noWorkspace'));
     // TreeView를 빈 상태로라도 등록하지 않으면 "등록된 데이터 공급자가 없다" 오류 발생
     // 워크스페이스가 없을 때는 명령만 등록하고 TreeView는 등록하지 않음
@@ -31,8 +31,8 @@ export function activate(context: vscode.ExtensionContext) {
   const workspaceRoot = workspaceFolders[0].uri.fsPath;
   const workspaceName = path.basename(workspaceRoot);
 
-  console.log('�� Workspace root:', workspaceRoot);
-  console.log('📛 Workspace name:', workspaceName);
+  console.log(I18n.t('log.workspaceRoot', workspaceRoot));
+  console.log(I18n.t('log.workspaceName', workspaceName));
 
   const treeProvider = new FileTreeProvider(workspaceRoot);
   const dragDropController = new DragDropController(treeProvider);
@@ -48,13 +48,18 @@ export function activate(context: vscode.ExtensionContext) {
     canSelectMany: false
   });
 
-  console.log('✅ TreeView created successfully');
+  console.log(I18n.t('log.treeViewCreated'));
 
-  treeView.title = `${workspaceName}_SORT`;
-  
+  const applyViewTitle = () => {
+    const cfg = ConfigManager.getConfig();
+    treeView.title = cfg.viewTitle.split('{folderName}').join(workspaceName);
+  };
+  applyViewTitle();
+
   // 모든 명령 등록
   context.subscriptions.push(
     treeView,
+    ConfigManager.onConfigChange(applyViewTitle),
     
     vscode.commands.registerCommand('explorerSort.refresh', () => {
       treeProvider.refresh();
@@ -92,27 +97,10 @@ export function activate(context: vscode.ExtensionContext) {
       const name = await vscode.window.showInputBox({ prompt: I18n.t('prompts.fileName') });
       if (!name) return;
 
-      const p = path.resolve(dir, name);
-      const relative = path.relative(dir, p);
-
-      // Add File accepts relative paths, not absolute paths or lexical escapes.
-      if (
-        !name.trim() ||
-        path.isAbsolute(name) ||
-        !relative ||
-        relative === '..' ||
-        relative.startsWith('..' + path.sep) ||
-        path.isAbsolute(relative) ||
-        name.endsWith('/') ||
-        name.endsWith(path.sep)
-      ) {
-        vscode.window.showErrorMessage(I18n.t('messages.invalidFilePath'));
-        return;
-      }
-
+      let p: string;
       try {
+        p = relativeTarget(dir, name, true);
         fs.mkdirSync(path.dirname(p), { recursive: true });
-        // Never truncate a file when the requested name already exists.
         fs.writeFileSync(p, '', { flag: 'wx' });
       } catch (error) {
         vscode.window.showErrorMessage(I18n.t('messages.fileCreateFailed', name, String(error)));
@@ -128,7 +116,12 @@ export function activate(context: vscode.ExtensionContext) {
       const dir = item?.type === 'directory' ? item.resourceUri.fsPath : workspaceRoot;
       const name = await vscode.window.showInputBox({ prompt: I18n.t('prompts.folderName') });
       if (name) {
-        fs.mkdirSync(path.join(dir, name), { recursive: true });
+        try {
+          createFolder(dir, name);
+        } catch (error) {
+          vscode.window.showErrorMessage(I18n.t('messages.fileOperationFailed', String(error)));
+          return;
+        }
         treeProvider.refresh();
         vscode.window.showInformationMessage(I18n.t('messages.folderCreated', name));
       }
@@ -148,7 +141,19 @@ export function activate(context: vscode.ExtensionContext) {
       });
       
       if (newName && newName !== oldName) {
-        fs.renameSync(oldPath, path.join(path.dirname(oldPath), newName));
+        try {
+          const dest = relativeTarget(path.dirname(oldPath), newName, false);
+          if (validateRename(oldPath, dest)) {
+            // Both names alias the same existing entry, so native rename
+            // changes only the spelling without overwriting another item.
+            fs.renameSync(oldPath, dest);
+          } else {
+            await vscode.workspace.fs.rename(item.resourceUri, vscode.Uri.file(dest), { overwrite: false });
+          }
+        } catch (error) {
+          vscode.window.showErrorMessage(I18n.t('messages.fileOperationFailed', String(error)));
+          return;
+        }
         treeProvider.refresh();
         vscode.window.showInformationMessage(I18n.t('messages.renamed', oldName, newName));
       }
@@ -179,24 +184,36 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     
     vscode.commands.registerCommand('explorerSort.copy', (item: FileTreeItem) => {
+      if (clipboard && clipboardMode === 'cut') {
+        cutDecorationProvider.removeCutFile(clipboard.resourceUri);
+      }
       clipboard = item;
       clipboardMode = 'copy';
       vscode.window.showInformationMessage(I18n.t('messages.copied', path.basename(item.resourceUri.fsPath)));
     }),
     
-    vscode.commands.registerCommand('explorerSort.paste', (item?: FileTreeItem) => {
+    vscode.commands.registerCommand('explorerSort.paste', async (item?: FileTreeItem) => {
       if (!clipboard) return;
       const targetDir = item?.type === 'directory' ? item.resourceUri.fsPath : workspaceRoot;
-      const src = clipboard.resourceUri.fsPath;
+      const source = clipboard;
+      const src = source.resourceUri.fsPath;
       const dest = path.join(targetDir, path.basename(src));
-      
-      if (clipboardMode === 'cut') {
-        fs.renameSync(src, dest);
-        cutDecorationProvider.removeCutFile(clipboard.resourceUri);
-        clipboard = undefined;
-        clipboardMode = undefined;
-      } else {
-        fs.statSync(src).isDirectory() ? copyDir(src, dest) : fs.copyFileSync(src, dest);
+
+      try {
+        if (clipboardMode === 'cut') {
+          validateTransfer(src, dest);
+          await vscode.workspace.fs.rename(source.resourceUri, vscode.Uri.file(dest), { overwrite: false });
+          if (clipboard === source && clipboardMode === 'cut') {
+            cutDecorationProvider.removeCutFile(source.resourceUri);
+            clipboard = undefined;
+            clipboardMode = undefined;
+          }
+        } else {
+          copyItem(src, dest);
+        }
+      } catch (error) {
+        vscode.window.showErrorMessage(I18n.t('messages.fileOperationFailed', String(error)));
+        return;
       }
       treeProvider.refresh();
       vscode.window.showInformationMessage(I18n.t('messages.pasted', path.basename(src)));
@@ -246,8 +263,13 @@ export function activate(context: vscode.ExtensionContext) {
         value: `${base}-copy${ext}` 
       });
       if (name) {
-        const dest = path.join(path.dirname(src), name);
-        fs.statSync(src).isDirectory() ? copyDir(src, dest) : fs.copyFileSync(src, dest);
+        try {
+          const dest = relativeTarget(path.dirname(src), name, false);
+          copyItem(src, dest);
+        } catch (error) {
+          vscode.window.showErrorMessage(I18n.t('messages.fileOperationFailed', String(error)));
+          return;
+        }
         treeProvider.refresh();
         vscode.window.showInformationMessage(I18n.t('messages.duplicated', name));
       }
@@ -482,7 +504,8 @@ export function activate(context: vscode.ExtensionContext) {
       const filePath = activeEditor.document.uri.fsPath;
 
       // 현재 워크스페이스에 속한 파일인지 확인
-      if (!filePath.startsWith(workspaceRoot)) {
+      const relative = path.relative(workspaceRoot, filePath);
+      if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) {
         vscode.window.showWarningMessage(I18n.t('messages.fileNotInWorkspace'));
         return;
       }
@@ -500,20 +523,11 @@ export function activate(context: vscode.ExtensionContext) {
           vscode.window.showWarningMessage(I18n.t('messages.fileNotFoundInTree'));
         }
       } catch (error) {
-        console.error('Failed to reveal file:', error);
+        console.error(I18n.t('log.fileRevealError', String(error)));
         vscode.window.showErrorMessage(I18n.t('messages.revealFailed'));
       }
     })
   );
-}
-
-function copyDir(src: string, dest: string) {
-  fs.mkdirSync(dest, { recursive: true });
-  for (const e of fs.readdirSync(src)) {
-    const s = path.join(src, e);
-    const d = path.join(dest, e);
-    fs.statSync(s).isDirectory() ? copyDir(s, d) : fs.copyFileSync(s, d);
-  }
 }
 
 export function deactivate() {}

@@ -1,4 +1,4 @@
-import * as vscode from 'vscode';
+import * as vscode from "vscode";
 
 /**
  * 정렬 규칙 인터페이스
@@ -24,10 +24,29 @@ export interface PriorityRule {
  */
 export interface FileTreeItem extends vscode.TreeItem {
   resourceUri: vscode.Uri;
-  type: 'file' | 'directory';
+  type: "file" | "directory";
   priority: number; // 계산된 우선순위
+  mtimeMs?: number;
   originalName: string; // 원본 파일명
   children?: FileTreeItem[];
+  nestingParent?: FileTreeItem;
+}
+
+/**
+ * 파일 네스팅 패턴
+ */
+export interface FileNestingPattern {
+  parent: string;
+  children: string[];
+}
+
+/**
+ * 파일 네스팅 설정
+ */
+export interface FileNestingConfig {
+  enabled: boolean;
+  useNativePatterns: boolean;
+  patterns: FileNestingPattern[];
 }
 
 /**
@@ -35,11 +54,13 @@ export interface FileTreeItem extends vscode.TreeItem {
  */
 export interface ExplorerSortConfig {
   rules: SortRule[];
-  defaultSort: 'name' | 'type' | 'modified';
+  defaultSort: "name" | "type" | "modified";
   showHiddenFiles: boolean;
   excludePatterns: string[];
   respectGitignore: boolean;
   respectVsCodeExclude: boolean;
+  fileNesting: FileNestingConfig;
+  viewTitle: string;
 }
 
 /**
@@ -48,5 +69,5 @@ export interface ExplorerSortConfig {
 export interface DragDropData {
   sourceItem: FileTreeItem;
   targetItem: FileTreeItem;
-  dropPosition: 'above' | 'below' | 'inside';
+  dropPosition: "above" | "below" | "inside";
 }
