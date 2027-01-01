@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support `name.equalToFolderNameAndEndsWith('.ext')` in priority and offset rules to find module entry files (#7).
+
+### Fixed
+
+- Open images and other supported binary files in the default VS Code editor, including Open to the Side (#8).
+- Create files using nested relative paths, including missing parent directories, without overwriting existing files (#6).
+
 ## [0.1.5] - 2026-01-30
 
 ### Added

@@ -2,7 +2,7 @@
   "name": "explorer-sort",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "publisher": "jinchanghyeok",
   "author": {
     "name": "Jin Chang",
@@ -456,6 +456,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
+    "test": "npm run compile && node --test tests/*.test.cjs",
     "watch": "tsc -watch -p ./"
   },
   "devDependencies": {
