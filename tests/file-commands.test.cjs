@@ -19,6 +19,13 @@ function activateForTest(root) {
     ViewColumn: { Beside: -2 },
     workspace: {
       workspaceFolders: [{ uri: uri(root) }],
+      fs: {
+        rename: async (source, destination, options) => {
+          assert.equal(options.overwrite, false);
+          assert.equal(fs.lstatSync(destination.fsPath, { throwIfNoEntry: false }), undefined);
+          fs.renameSync(source.fsPath, destination.fsPath);
+        },
+      },
       openTextDocument: () => { throw new Error('Unexpected text-only open'); },
     },
     window: {
@@ -40,11 +47,17 @@ function activateForTest(root) {
   const originalLoad = Module._load;
   Module._load = function (request, ...rest) {
     if (request === 'vscode') return vscode;
+    if (request === './configManager') {
+      return { ConfigManager: { getConfig: () => ({ viewTitle: '{folderName}_SORT' }), onConfigChange: () => ({}) } };
+    }
     if (request === './fileTreeProvider') {
       return { FileTreeProvider: class { refresh() { refreshCount++; } } };
     }
     if (request === './dragDropController') return { DragDropController: class {} };
-    if (request === './cutDecorationProvider') return { CutFileDecorationProvider: class {} };
+    if (request === './cutDecorationProvider') return { CutFileDecorationProvider: class {
+      addCutFile() {}
+      removeCutFile() {}
+    } };
     return originalLoad.call(this, request, ...rest);
   };
   try {
@@ -133,4 +146,97 @@ test('file commands', async (t) => {
     assert.equal(app.errors.length, 5);
     assert.deepEqual(app.calls.splice(0), []);
   });
+});
+
+test('file management refuses collisions and invalid destinations without changing originals', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'explorer-sort-operations-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const app = activateForTest(root);
+  const item = (name, type = 'file') => ({ type, resourceUri: app.uri(path.join(root, name)) });
+  fs.mkdirSync(path.join(root, 'a'));
+  fs.mkdirSync(path.join(root, 'b'));
+  fs.mkdirSync(path.join(root, 'c'));
+  fs.writeFileSync(path.join(root, 'a/file.txt'), 'source');
+  fs.writeFileSync(path.join(root, 'a/other.txt'), 'other');
+  fs.writeFileSync(path.join(root, 'b/file.txt'), 'target');
+
+  app.setInput('other.txt');
+  await app.run('rename', item('a/file.txt'));
+  await app.run('duplicate', item('a/file.txt'));
+  app.setInput('../outside.txt');
+  await app.run('rename', item('a/file.txt'));
+  await app.run('duplicate', item('a/file.txt'));
+  app.run('copy', item('a/file.txt'));
+  await app.run('paste', item('b', 'directory'));
+  app.run('cut', item('a/file.txt'));
+  await app.run('paste', item('b', 'directory'));
+  assert.equal(app.errors.length, 6);
+  assert.equal(app.refreshes(), 0);
+  assert.equal(fs.readFileSync(path.join(root, 'a/file.txt'), 'utf8'), 'source');
+  assert.equal(fs.readFileSync(path.join(root, 'a/other.txt'), 'utf8'), 'other');
+  assert.equal(fs.readFileSync(path.join(root, 'b/file.txt'), 'utf8'), 'target');
+  assert.equal(fs.existsSync(path.join(root, 'outside.txt')), false);
+
+  // Failed cut stays on the clipboard; the next valid paste moves it.
+  await app.run('paste', item('c', 'directory'));
+  assert.equal(fs.existsSync(path.join(root, 'a/file.txt')), false);
+  assert.equal(fs.readFileSync(path.join(root, 'c/file.txt'), 'utf8'), 'source');
+
+  app.setInput('renamed.txt');
+  await app.run('rename', item('c/file.txt'));
+  assert.equal(fs.readFileSync(path.join(root, 'c/renamed.txt'), 'utf8'), 'source');
+
+  app.setInput('duplicate.txt');
+  await app.run('duplicate', item('c/renamed.txt'));
+  assert.equal(fs.readFileSync(path.join(root, 'c/duplicate.txt'), 'utf8'), 'source');
+
+  app.run('copy', item('c', 'directory'));
+  await app.run('paste', item('c', 'directory'));
+  app.run('cut', item('c', 'directory'));
+  await app.run('paste', item('c', 'directory'));
+  assert.equal(fs.existsSync(path.join(root, 'c/c')), false);
+
+  app.setInput('b');
+  await app.run('duplicate', item('c', 'directory'));
+  assert.equal(fs.existsSync(path.join(root, 'b/renamed.txt')), false);
+
+  app.setInput('../outside');
+  await app.run('newFolder', item('a', 'directory'));
+  assert.equal(fs.existsSync(path.join(root, 'outside')), false);
+  app.setInput('nested/folder');
+  await app.run('newFolder', item('a', 'directory'));
+  assert.equal(fs.statSync(path.join(root, 'a/nested/folder')).isDirectory(), true);
+  app.run('copy', item('c', 'directory'));
+  await app.run('paste', item('b', 'directory'));
+  assert.equal(fs.readFileSync(path.join(root, 'b/c/renamed.txt'), 'utf8'), 'source');
+  assert.equal(app.errors.length, 10);
+});
+
+test('rename handler treats same-case name as no-op and permits case-only rename', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'explorer-sort-rename-case-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const app = activateForTest(root);
+  const src = path.join(root, 'alpha.txt');
+  const dest = path.join(root, 'Alpha.txt');
+  fs.writeFileSync(src, 'original');
+  const item = {type:'file', resourceUri:app.uri(src)};
+  app.setInput('alpha.txt');
+  await app.run('rename', item);
+  assert.equal(app.refreshes(), 0);
+
+  // Simulate case-insensitive stat identity on a case-sensitive host.
+  const originalLstat = fs.lstatSync;
+  try {
+    if (!fs.existsSync(dest)) {
+      fs.lstatSync = (p, ...opts) => originalLstat(p === dest ? src : p, ...opts);
+    }
+    app.setInput('Alpha.txt');
+    await app.run('rename', item);
+  } finally {
+    fs.lstatSync = originalLstat;
+  }
+  assert.deepEqual(fs.readdirSync(root), ['Alpha.txt']);
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'original');
+  assert.equal(app.refreshes(), 1);
+  assert.equal(app.errors.length, 0);
 });

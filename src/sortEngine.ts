@@ -158,10 +158,9 @@ export class SortEngine {
       case 'type':
         const extA = path.extname(a.originalName);
         const extB = path.extname(b.originalName);
-        return extA.localeCompare(extB);
+        return extA.localeCompare(extB) || a.originalName.localeCompare(b.originalName);
       case 'modified':
-        // 수정 시간 비교 (구현 필요 시)
-        return 0;
+        return (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0) || a.originalName.localeCompare(b.originalName);
       default:
         return 0;
     }
@@ -236,8 +235,8 @@ export class SortEngine {
     const referenceItem = result[referenceIndex];
 
     // 매칭된 아이템들을 원래 위치에서 제거 (인덱스 역순으로 제거)
-    matchingItems
-      .sort((a, b) => b.index - a.index)
+    [...matchingItems]
+      .reverse()
       .forEach(({index}) => {
         result.splice(index, 1);
       });

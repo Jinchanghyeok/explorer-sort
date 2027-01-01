@@ -63,3 +63,26 @@ test('existing exact priorities, directory priority and ordinary name ordering s
   ]);
   assert.deepEqual(sorted.map(i => i.originalName), ['index.ts', 'models', 'a.ts', 'z.ts']);
 });
+
+test('modified sorting is newest first within priority and folder groups, with name tie-break', () => {
+  const items = [
+    { ...item('z.ts'), mtimeMs: 2 },
+    { ...item('a.ts'), mtimeMs: 2 },
+    { ...item('new.ts'), mtimeMs: 3 },
+    { ...item('old.ts'), mtimeMs: 1 },
+    { ...item('directory', 'directory'), mtimeMs: 0 },
+    { ...item('pinned.ts'), mtimeMs: 0 },
+  ];
+  const sorted = SortEngine.sortItems(items, [{
+    name: 'pin', pathPattern: '**', priorities: [{ condition: "name === 'pinned.ts'", priority: 1 }],
+  }], folder, 'modified');
+  assert.deepEqual(sorted.map(i => i.originalName), ['pinned.ts', 'directory', 'new.ts', 'a.ts', 'z.ts', 'old.ts']);
+});
+
+test('offset sorting preserves the original relative order of multiple matches', () => {
+  const sorted = sort([item('b.ts'), item('reference.js'), item('a.ts')], [
+    { condition: "name.endsWith('.ts')", priority: 10, referenceFile: 'reference.js', offset: -1 },
+    { condition: "name === 'reference.js'", priority: 10 },
+  ]);
+  assert.deepEqual(sorted.map(i => i.originalName), ['reference.js', 'a.ts', 'b.ts']);
+});

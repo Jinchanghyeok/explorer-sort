@@ -13,12 +13,13 @@ A powerful VS Code extension that allows you to sort files and folders with cust
 ### 🎯 Core Capabilities
 
 - **Condition-Based Sorting**: Sort files/folders based on path patterns and custom conditions
-- **Drag & Drop Reordering**: Intuitively reorder items by dragging and dropping
+- **Drag & Drop Reordering**: Intuitively reorder items by dragging and dropping (including workspace root)
+- **File Nesting**: Group related files using custom glob patterns with `${capture}` support
 - **Automatic Configuration**: Priority settings are automatically saved on drop
 - **Real-Time Sync**: Automatically detects and reflects file system changes
 - **Advanced File Filtering**: Hide unwanted files with glob patterns, gitignore rules, or VS Code settings
 - **Quick Navigation**: Find in folder and reveal active file commands for efficient browsing
-- **Internationalization**: Full support for Korean and English
+- **Internationalization**: Full support for Korean, English, and Portuguese (Brazil)
 - **Visual Feedback**: Cut files are displayed in gray for better visibility
 - **Full File Operations**: Copy, cut, paste, rename, delete, duplicate, and more
 
@@ -63,19 +64,19 @@ git clone https://github.com/Jinchanghyeok/explorer-sort.git
 cd explorer-sort
 ```
 
-2. Install dependencies:
+1. Install dependencies:
 
 ```bash
 npm install
 ```
 
-3. Compile the extension:
+1. Compile the extension:
 
 ```bash
 npm run compile
 ```
 
-4. Run in debug mode:
+1. Run in debug mode:
 
 - Press `F5` (or go to `Run > Start Debugging`)
 - A new VS Code window will open with the extension loaded
@@ -92,6 +93,26 @@ npm run compile
 2. Find the **{WorkspaceName}_SORT** view in the left sidebar
 3. Drag and drop files/folders to reorder them
 4. Settings are automatically saved to `.vscode/settings.json`
+
+### File nesting (optional)
+
+File nesting is off by default, preserving the existing flat tree. Enable it in workspace settings:
+
+```json
+{
+  "explorerSort.fileNesting.enabled": true,
+  "explorerSort.fileNesting.useNativePatterns": false,
+  "explorerSort.fileNesting.patterns": [
+    { "parent": "*.ts", "children": ["${capture}.js", "${capture}.js.map"] }
+  ]
+}
+```
+
+Set `useNativePatterns` to `true` to read the comma-separated
+`explorer.fileNesting.patterns` settings instead. Explorer Sort applies these patterns using its own glob engine and supports `${capture}`, `${basename}`, `${extname}` and `${dirname}`; it does not mirror every behavior of the built-in Explorer.
+Files are grouped visually, never moved by nesting. The first matching parent claims each child, and cyclic rules are ignored.
+
+Drag an item to the empty root area to move it to the workspace root after selecting the action. Existing destination files are not overwritten.
 
 ### Manual Configuration
 
@@ -444,6 +465,7 @@ SOFTWARE.
 ## 👥 Authors
 
 - Jin Chang - *Initial work* - [Jinchanghyeok](https://github.com/Jinchanghyeok)
+- Yuri Machado - File Nesting, Drag & Drop Features & pt-BR Language Support - [YuriMachado](https://github.com/Yuri-Machado-Luz)
 
 ## 🙏 Acknowledgments
 
@@ -454,7 +476,7 @@ SOFTWARE.
 
 ## 📞 Support
 
-- 📧 Email: jinchang9807@gmail.com
+- 📧 Email: <jinchang9807@gmail.com>
 - 🐛 Issues: [GitHub Issues](https://github.com/Jinchanghyeok/explorer-sort/issues)
 - 💬 Discussions: [GitHub Discussions](https://github.com/Jinchanghyeok/explorer-sort/discussions)
 - 💖 Sponsor: [GitHub Sponsors](https://github.com/sponsors/Jinchanghyeok)
