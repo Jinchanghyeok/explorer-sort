@@ -114,6 +114,12 @@ Files are grouped visually, never moved by nesting. The first matching parent cl
 
 Drag an item to the empty root area to move it to the workspace root after selecting the action. Existing destination files are not overwritten.
 
+### Git integration
+
+Right-click changed files to **Open Git Changes**, **Stage File**, or **Unstage File**. These actions use VS Code's built-in Git extension for the selected file only. Conflicts can be viewed, but must be resolved and staged using the native Source Control view. Git integration is optional; if Git is unavailable, normal sorting and file operations continue.
+
+Set `"explorerSort.defaultSort": "gitStatus"` to sort conflicts first, then working-tree changes (including new files), staged changes, and clean items. Custom priority and offset rules and folder-first grouping still take precedence. Directory and nested parent rank reflects changes within them. Deleted files are not recreated as tree entries; use the Source Control view for changes to absent files.
+
 ### Manual Configuration
 
 Edit `.vscode/settings.json` in your workspace:
@@ -151,7 +157,7 @@ Edit `.vscode/settings.json` in your workspace:
 | Setting                              | Type    | Default  | Description                                            |
 | ------------------------------------ | ------- | -------- | ------------------------------------------------------ |
 | `explorerSort.rules`                 | Array   | `[]`     | Array of sorting rules                                 |
-| `explorerSort.defaultSort`           | String  | `"name"` | Default sorting method (name/type/modified)            |
+| `explorerSort.defaultSort`           | String  | `"name"` | Default sorting method (name/type/modified/gitStatus)            |
 | `explorerSort.showHiddenFiles`       | Boolean | `true`   | Show hidden files (dot-prefixed)                       |
 | `explorerSort.excludePatterns`       | Array   | `[]`     | Glob patterns to exclude files/folders from tree view  |
 | `explorerSort.respectGitignore`      | Boolean | `false`  | Automatically respect .gitignore rules                 |
@@ -422,13 +428,15 @@ git push origin feature/my-feature
 
 ## 📋 Roadmap
 
-- [ ] Publish to VS Code Marketplace
-- [ ] Add more sorting algorithms (by file size, by git status, etc.)
+- [x] Publish to VS Code Marketplace
+- [x] Add Git status sorting
+- [ ] Add file size sorting
 - [ ] Custom icon support for file types
 - [ ] Workspace-specific sorting profiles
 - [ ] Import/export sorting configurations
 - [ ] Performance optimization for large projects
-- [ ] Add unit tests and integration tests
+- [x] Add automated unit and mocked extension-handler tests
+- [ ] Add real extension-host integration tests
 
 ## 🐛 Known Issues
 

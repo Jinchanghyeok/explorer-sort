@@ -2,7 +2,7 @@
   "name": "explorer-sort",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "jinchanghyeok",
   "author": {
     "name": "Jin Chang",
@@ -165,6 +165,18 @@
         "command": "explorerSort.revealActiveFile",
         "title": "%commands.revealActiveFile%",
         "icon": "$(location)"
+      },
+      {
+        "command": "explorerSort.gitOpenChange",
+        "title": "%commands.gitOpenChange%"
+      },
+      {
+        "command": "explorerSort.gitStage",
+        "title": "%commands.gitStage%"
+      },
+      {
+        "command": "explorerSort.gitUnstage",
+        "title": "%commands.gitUnstage%"
       }
     ],
     "menus": {
@@ -198,17 +210,17 @@
       "view/item/context": [
         {
           "command": "explorerSort.openToSide",
-          "when": "view == explorerSort && viewItem == file",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
           "group": "0_open@1"
         },
         {
           "command": "explorerSort.openWith",
-          "when": "view == explorerSort && viewItem == file",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
           "group": "0_open@2"
         },
         {
           "command": "explorerSort.revealInFinder",
-          "when": "view == explorerSort && isMac",
+          "when": "view == explorerSort && viewItem",
           "group": "0_open@3"
         },
         {
@@ -223,37 +235,37 @@
         },
         {
           "command": "explorerSort.selectForCompare",
-          "when": "view == explorerSort && viewItem == file",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
           "group": "1_compare@1"
         },
         {
           "command": "explorerSort.compareWithSelected",
-          "when": "view == explorerSort && viewItem == file",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
           "group": "1_compare@2"
         },
         {
           "command": "explorerSort.openTimeline",
-          "when": "view == explorerSort && viewItem == file",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
           "group": "1_compare@3"
         },
         {
           "command": "explorerSort.newFile",
-          "when": "view == explorerSort && viewItem == directory",
+          "when": "view == explorerSort",
           "group": "2_new@1"
         },
         {
           "command": "explorerSort.newFolder",
-          "when": "view == explorerSort && viewItem == directory",
+          "when": "view == explorerSort",
           "group": "2_new@2"
         },
         {
           "command": "explorerSort.cut",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "3_clipboard@1"
         },
         {
           "command": "explorerSort.copy",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "3_clipboard@2"
         },
         {
@@ -262,64 +274,64 @@
           "group": "3_clipboard@3"
         },
         {
-          "command": "explorerSort.newFile",
-          "when": "view == explorerSort && !viewItem",
-          "group": "2_new@1"
-        },
-        {
-          "command": "explorerSort.newFolder",
-          "when": "view == explorerSort && !viewItem",
-          "group": "2_new@2"
-        },
-        {
-          "command": "explorerSort.paste",
-          "when": "view == explorerSort && !viewItem",
-          "group": "3_clipboard@3"
-        },
-        {
           "command": "explorerSort.copyPath",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "4_path@1"
         },
         {
           "command": "explorerSort.copyRelativePath",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "4_path@2"
         },
         {
           "command": "explorerSort.rename",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "5_edit@1"
         },
         {
           "command": "explorerSort.duplicate",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "5_edit@2"
         },
         {
           "command": "explorerSort.delete",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "5_edit@3"
         },
         {
           "command": "explorerSort.revealInExplorer",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "6_reveal@1"
         },
         {
           "command": "explorerSort.moveUp",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "7_priority@1"
         },
         {
           "command": "explorerSort.moveDown",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "7_priority@2"
         },
         {
           "command": "explorerSort.setPriority",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && viewItem",
           "group": "7_priority@3"
+        },
+        {
+          "command": "explorerSort.gitOpenChange",
+          "when": "view == explorerSort && viewItem =~ /^file\\.git/",
+          "group": "1_git@1"
+        },
+        {
+          "command": "explorerSort.gitStage",
+          "when": "view == explorerSort && viewItem =~ /^file\\.git(Working|Both)$/",
+          "group": "1_git@2"
+        },
+        {
+          "command": "explorerSort.gitUnstage",
+          "when": "view == explorerSort && viewItem =~ /^file\\.git(Staged|Both)$/",
+          "group": "1_git@3"
         }
       ]
     },
@@ -420,7 +432,8 @@
           "enum": [
             "name",
             "type",
-            "modified"
+            "modified",
+            "gitStatus"
           ],
           "description": "%config.defaultSort%"
         },
@@ -521,7 +534,7 @@
   "scripts": {
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
-    "test": "npm run compile && node --test tests/*.test.cjs",
+    "test": "npm run compile && node --test",
     "watch": "tsc -watch -p ./"
   },
   "devDependencies": {

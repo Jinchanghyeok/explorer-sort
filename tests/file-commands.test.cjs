@@ -10,7 +10,9 @@ function activateForTest(root) {
   const commands = new Map();
   const calls = [];
   const errors = [];
-  let input;
+  let input, confirmation, deleteError;
+  let selection = [];
+  const trashCalls = [];
   let refreshCount = 0;
   const uri = (fsPath) => ({ fsPath });
   const vscode = {
@@ -20,6 +22,10 @@ function activateForTest(root) {
     workspace: {
       workspaceFolders: [{ uri: uri(root) }],
       fs: {
+        delete: async (target, options) => {
+          trashCalls.push([target, options]);
+          if (deleteError) throw deleteError;
+        },
         rename: async (source, destination, options) => {
           assert.equal(options.overwrite, false);
           assert.equal(fs.lstatSync(destination.fsPath, { throwIfNoEntry: false }), undefined);
@@ -30,7 +36,8 @@ function activateForTest(root) {
     },
     window: {
       registerFileDecorationProvider: () => ({}),
-      createTreeView: () => ({}),
+      createTreeView: () => ({ get selection() { return selection; } }),
+      showWarningMessage: async () => confirmation,
       showInputBox: async () => input,
       showInformationMessage: () => {},
       showErrorMessage: (message) => errors.push(message),
@@ -70,7 +77,10 @@ function activateForTest(root) {
     Module._load = originalLoad;
   }
   return {
-    root, calls, errors, uri,
+    root, calls, errors, uri, trashCalls,
+    setConfirmation: value => { confirmation = value; },
+    setDeleteError: value => { deleteError = value; },
+    setSelection: value => { selection = value; },
     run: (id, ...args) => commands.get('explorerSort.' + id)(...args),
     setInput: (value) => { input = value; },
     refreshes: () => refreshCount,
@@ -239,4 +249,56 @@ test('rename handler treats same-case name as no-op and permits case-only rename
   assert.equal(fs.readFileSync(dest, 'utf8'), 'original');
   assert.equal(app.refreshes(), 1);
   assert.equal(app.errors.length, 0);
+});
+
+test('file-target context actions create and paste into its actual containing directory', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'explorer-sort-context-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const app = activateForTest(root);
+  fs.mkdirSync(path.join(root, 'src'));
+  const anchor = { type: 'file', resourceUri: app.uri(path.join(root, 'src/anchor.ts')) };
+  fs.writeFileSync(anchor.resourceUri.fsPath, '');
+  fs.writeFileSync(path.join(root, 'source.txt'), 'source');
+
+  app.setInput('new.ts');
+  await app.run('newFile', anchor);
+  app.setInput('components');
+  await app.run('newFolder', anchor);
+  assert.equal(fs.existsSync(path.join(root, 'src/new.ts')), true);
+  assert.equal(fs.existsSync(path.join(root, 'src/components')), true);
+  assert.equal(fs.existsSync(path.join(root, 'new.ts')), false);
+  assert.equal(fs.existsSync(path.join(root, 'components')), false);
+
+  app.setSelection([{ type: 'file', resourceUri: app.uri(path.join(root, 'source.txt')) }]);
+  app.run('copy'); // Keyboard invocation without an explicit item.
+  app.setSelection([anchor]);
+  await app.run('paste');
+  assert.equal(fs.readFileSync(path.join(root, 'src/source.txt'), 'utf8'), 'source');
+  assert.equal(fs.readFileSync(path.join(root, 'source.txt'), 'utf8'), 'source');
+  app.calls.length = 0;
+  await app.run('revealInFinder', anchor);
+  assert.deepEqual(app.calls, [['revealFileInOS', anchor.resourceUri]]);
+});
+
+test('delete requests native trash and never falls back to permanent deletion', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'explorer-sort-trash-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const app = activateForTest(root);
+  const target = { type: 'file', resourceUri: app.uri(path.join(root, 'preserve.txt')) };
+  fs.writeFileSync(target.resourceUri.fsPath, '');
+  await app.run('delete', target); // Cancel.
+  assert.equal(app.trashCalls.length, 0);
+  app.setConfirmation('Move to Trash');
+  await app.run('delete', target);
+  assert.deepEqual(app.trashCalls, [[target.resourceUri, { recursive: true, useTrash: true }]]);
+  assert.equal(app.refreshes(), 1);
+
+  app.setDeleteError(new Error('Trash unavailable'));
+  app.setSelection([target]);
+  await app.run('delete');
+  assert.equal(app.trashCalls.length, 2);
+  assert.equal(app.errors.length, 1);
+  assert.match(app.errors[0], /Trash unavailable/);
+  assert.ok(fs.existsSync(target.resourceUri.fsPath));
+  assert.equal(app.refreshes(), 1);
 });

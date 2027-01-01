@@ -27,6 +27,7 @@ export interface FileTreeItem extends vscode.TreeItem {
   type: "file" | "directory";
   priority: number; // 계산된 우선순위
   mtimeMs?: number;
+  gitStatusRank?: number;
   originalName: string; // 원본 파일명
   children?: FileTreeItem[];
   nestingParent?: FileTreeItem;
@@ -54,7 +55,7 @@ export interface FileNestingConfig {
  */
 export interface ExplorerSortConfig {
   rules: SortRule[];
-  defaultSort: "name" | "type" | "modified";
+  defaultSort: "name" | "type" | "modified" | "gitStatus";
   showHiddenFiles: boolean;
   excludePatterns: string[];
   respectGitignore: boolean;

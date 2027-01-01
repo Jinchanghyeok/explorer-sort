@@ -6,6 +6,7 @@ import { FilterEngine } from "./filterEngine";
 import { I18n } from "./i18n";
 import { NestingEngine } from "./nestingEngine";
 import { SortEngine } from "./sortEngine";
+import { GitService } from "./gitService";
 import { ExplorerSortConfig, FileTreeItem } from "./types";
 
 /**
@@ -20,6 +21,11 @@ export class FileTreeProvider implements vscode.TreeDataProvider<FileTreeItem> {
   private workspaceRoot: string;
   private config: ExplorerSortConfig;
   private filterEngine: FilterEngine;
+  private git?: GitService;
+
+  setGitService(git: GitService): void {
+    this.git = git;
+  }
 
   constructor(workspaceRoot: string) {
     this.workspaceRoot = workspaceRoot;
@@ -45,15 +51,18 @@ export class FileTreeProvider implements vscode.TreeDataProvider<FileTreeItem> {
 
     // 파일 시스템 변경 감지
     const fileWatcher = vscode.workspace.createFileSystemWatcher("**/*");
-    fileWatcher.onDidCreate(() => this.refresh());
-    fileWatcher.onDidDelete(() => this.refresh());
-    fileWatcher.onDidChange(() => this.refresh());
+    const onFileChange = (uri: vscode.Uri) =>
+      this.refresh(uri.fsPath === path.join(this.workspaceRoot, ".gitignore"));
+    fileWatcher.onDidCreate(onFileChange);
+    fileWatcher.onDidDelete(onFileChange);
+    fileWatcher.onDidChange(onFileChange);
   }
 
   /**
    * 트리 새로고침
    */
-  refresh(): void {
+  refresh(reloadGitignore = false): void {
+    if (reloadGitignore) this.filterEngine.loadGitignore();
     this._onDidChangeTreeData.fire();
   }
 
@@ -120,11 +129,6 @@ export class FileTreeProvider implements vscode.TreeDataProvider<FileTreeItem> {
       const fullPath = path.join(dirPath, entry);
       const relativePath = path.relative(this.workspaceRoot, fullPath);
 
-      // 패턴 기반 필터링 (excludePatterns, .gitignore, VSCode 설정)
-      if (this.filterEngine.shouldExclude(relativePath, entry)) {
-        continue;
-      }
-
       let stat: fs.Stats;
       try {
         stat = fs.statSync(fullPath);
@@ -137,6 +141,10 @@ export class FileTreeProvider implements vscode.TreeDataProvider<FileTreeItem> {
         }
       }
       const isDirectory = stat.isDirectory();
+      // .gitignore directory-only rules need the actual file type.
+      if (this.filterEngine.shouldExclude(relativePath, entry, isDirectory)) {
+        continue;
+      }
 
       const item: FileTreeItem = {
         id: vscode.Uri.file(fullPath).toString(),
@@ -146,6 +154,7 @@ export class FileTreeProvider implements vscode.TreeDataProvider<FileTreeItem> {
         priority: 0,
         originalName: entry,
         mtimeMs: stat.mtimeMs,
+        gitStatusRank: this.git?.rank(vscode.Uri.file(fullPath), isDirectory) ?? 0,
         collapsibleState: isDirectory
           ? vscode.TreeItemCollapsibleState.Collapsed
           : vscode.TreeItemCollapsibleState.None,
@@ -157,7 +166,7 @@ export class FileTreeProvider implements vscode.TreeDataProvider<FileTreeItem> {
               arguments: [vscode.Uri.file(fullPath)],
             },
         iconPath: isDirectory ? vscode.ThemeIcon.Folder : vscode.ThemeIcon.File,
-        contextValue: isDirectory ? "directory" : "file",
+        contextValue: isDirectory ? "directory" : this.git?.contextValue(vscode.Uri.file(fullPath)) ?? "file",
       };
 
       items.push(item);
@@ -190,7 +199,13 @@ export class FileTreeProvider implements vscode.TreeDataProvider<FileTreeItem> {
       parent.collapsibleState = vscode.TreeItemCollapsibleState.Collapsed;
       for (const child of parent.children) child.nestingParent = parent;
     }
-    return [...dirItems, ...fileItems.filter(item => !item.nestingParent)];
+    const rankTree = (item: FileTreeItem): number => {
+      item.gitStatusRank = Math.max(item.gitStatusRank ?? 0, ...(item.children ?? []).map(rankTree));
+      return item.gitStatusRank;
+    };
+    const roots = fileItems.filter(item => !item.nestingParent);
+    roots.forEach(rankTree);
+    return [...dirItems, ...roots];
   }
 
   /**

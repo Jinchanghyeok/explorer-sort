@@ -7,6 +7,7 @@ import { CutFileDecorationProvider } from './cutDecorationProvider';
 import { ConfigManager } from './configManager';
 import { I18n } from './i18n';
 import { FileTreeItem } from './types';
+import { GitService } from './gitService';
 import { copyItem, createFolder, relativeTarget, validateRename, validateTransfer } from './fileOperations';
 
 let clipboard: FileTreeItem | undefined;
@@ -35,6 +36,10 @@ export function activate(context: vscode.ExtensionContext) {
   console.log(I18n.t('log.workspaceName', workspaceName));
 
   const treeProvider = new FileTreeProvider(workspaceRoot);
+  const git = new GitService(() => treeProvider.refresh());
+  treeProvider.setGitService?.(git);
+  context.subscriptions.push(git);
+  void git.start();
   const dragDropController = new DragDropController(treeProvider);
 
   cutDecorationProvider = new CutFileDecorationProvider();
@@ -56,13 +61,23 @@ export function activate(context: vscode.ExtensionContext) {
   };
   applyViewTitle();
 
+  const targetDirectory = (item?: FileTreeItem) =>
+    !item ? workspaceRoot
+      : item.type === 'directory' ? item.resourceUri.fsPath
+        : path.dirname(item.resourceUri.fsPath);
+  const selectedItem = (item?: FileTreeItem) => item ?? treeView.selection?.[0];
+
   // 모든 명령 등록
   context.subscriptions.push(
     treeView,
     ConfigManager.onConfigChange(applyViewTitle),
     
+    vscode.commands.registerCommand('explorerSort.gitOpenChange', (item: FileTreeItem) => git.run('open', item)),
+    vscode.commands.registerCommand('explorerSort.gitStage', (item: FileTreeItem) => git.run('stage', item)),
+    vscode.commands.registerCommand('explorerSort.gitUnstage', (item: FileTreeItem) => git.run('unstage', item)),
+
     vscode.commands.registerCommand('explorerSort.refresh', () => {
-      treeProvider.refresh();
+      treeProvider.refresh(true);
       vscode.window.showInformationMessage(I18n.t('messages.refreshed'));
     }),
     
@@ -93,7 +108,7 @@ export function activate(context: vscode.ExtensionContext) {
     }),
 
     vscode.commands.registerCommand('explorerSort.newFile', async (item?: FileTreeItem) => {
-      const dir = item?.type === 'directory' ? item.resourceUri.fsPath : workspaceRoot;
+      const dir = targetDirectory(item);
       const name = await vscode.window.showInputBox({ prompt: I18n.t('prompts.fileName') });
       if (!name) return;
 
@@ -113,7 +128,7 @@ export function activate(context: vscode.ExtensionContext) {
     }),
     
     vscode.commands.registerCommand('explorerSort.newFolder', async (item?: FileTreeItem) => {
-      const dir = item?.type === 'directory' ? item.resourceUri.fsPath : workspaceRoot;
+      const dir = targetDirectory(item);
       const name = await vscode.window.showInputBox({ prompt: I18n.t('prompts.folderName') });
       if (name) {
         try {
@@ -127,7 +142,9 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }),
     
-    vscode.commands.registerCommand('explorerSort.rename', async (item: FileTreeItem) => {
+    vscode.commands.registerCommand('explorerSort.rename', async (target?: FileTreeItem) => {
+      const item = selectedItem(target);
+      if (!item) return;
       const oldPath = item.resourceUri.fsPath;
       const oldName = path.basename(oldPath);
       const ext = path.extname(oldName);
@@ -159,21 +176,31 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }),
     
-    vscode.commands.registerCommand('explorerSort.delete', async (item: FileTreeItem) => {
+    vscode.commands.registerCommand('explorerSort.delete', async (target?: FileTreeItem) => {
+      const item = selectedItem(target);
+      if (!item) return;
       const itemName = path.basename(item.resourceUri.fsPath);
       const confirm = await vscode.window.showWarningMessage(
-        I18n.t('prompts.confirmDelete'), 
+        I18n.t('prompts.confirmDelete', itemName),
         { modal: true }, 
         I18n.t('prompts.delete')
       );
       if (confirm === I18n.t('prompts.delete')) {
-        fs.rmSync(item.resourceUri.fsPath, { recursive: true });
+        try {
+          await vscode.workspace.fs.delete(item.resourceUri, { recursive: true, useTrash: true });
+        } catch (error) {
+          // Do not silently fall back to permanent deletion if the trash is unavailable.
+          vscode.window.showErrorMessage(I18n.t('messages.fileOperationFailed', String(error)));
+          return;
+        }
         treeProvider.refresh();
         vscode.window.showInformationMessage(I18n.t('messages.deleted', itemName));
       }
     }),
     
-    vscode.commands.registerCommand('explorerSort.cut', (item: FileTreeItem) => {
+    vscode.commands.registerCommand('explorerSort.cut', (target?: FileTreeItem) => {
+      const item = selectedItem(target);
+      if (!item) return;
       if (clipboard && clipboardMode === 'cut') {
         cutDecorationProvider.removeCutFile(clipboard.resourceUri);
       }
@@ -183,7 +210,9 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.window.showInformationMessage(I18n.t('messages.cut', path.basename(item.resourceUri.fsPath)));
     }),
     
-    vscode.commands.registerCommand('explorerSort.copy', (item: FileTreeItem) => {
+    vscode.commands.registerCommand('explorerSort.copy', (target?: FileTreeItem) => {
+      const item = selectedItem(target);
+      if (!item) return;
       if (clipboard && clipboardMode === 'cut') {
         cutDecorationProvider.removeCutFile(clipboard.resourceUri);
       }
@@ -194,7 +223,7 @@ export function activate(context: vscode.ExtensionContext) {
     
     vscode.commands.registerCommand('explorerSort.paste', async (item?: FileTreeItem) => {
       if (!clipboard) return;
-      const targetDir = item?.type === 'directory' ? item.resourceUri.fsPath : workspaceRoot;
+      const targetDir = targetDirectory(selectedItem(item));
       const source = clipboard;
       const src = source.resourceUri.fsPath;
       const dest = path.join(targetDir, path.basename(src));
@@ -219,12 +248,16 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.window.showInformationMessage(I18n.t('messages.pasted', path.basename(src)));
     }),
     
-    vscode.commands.registerCommand('explorerSort.copyPath', (item: FileTreeItem) => {
+    vscode.commands.registerCommand('explorerSort.copyPath', (target?: FileTreeItem) => {
+      const item = selectedItem(target);
+      if (!item) return;
       vscode.env.clipboard.writeText(item.resourceUri.fsPath);
       vscode.window.showInformationMessage(I18n.t('messages.pathCopied'));
     }),
     
-    vscode.commands.registerCommand('explorerSort.copyRelativePath', (item: FileTreeItem) => {
+    vscode.commands.registerCommand('explorerSort.copyRelativePath', (target?: FileTreeItem) => {
+      const item = selectedItem(target);
+      if (!item) return;
       vscode.env.clipboard.writeText(path.relative(workspaceRoot, item.resourceUri.fsPath));
       vscode.window.showInformationMessage(I18n.t('messages.relativePathCopied'));
     }),
@@ -251,8 +284,10 @@ export function activate(context: vscode.ExtensionContext) {
       }
     }),
     
-    vscode.commands.registerCommand('explorerSort.revealInFinder', (item: FileTreeItem) => 
-      vscode.commands.executeCommand('revealFileInOS', item.resourceUri)),
+    vscode.commands.registerCommand('explorerSort.revealInFinder', (target?: FileTreeItem) => {
+      const item = selectedItem(target);
+      if (item) return vscode.commands.executeCommand('revealFileInOS', item.resourceUri);
+    }),
     
     vscode.commands.registerCommand('explorerSort.duplicate', async (item: FileTreeItem) => {
       const src = item.resourceUri.fsPath;
@@ -349,7 +384,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('explorerSort.moveUp', async (item: FileTreeItem) => {
       const fileName = path.basename(item.resourceUri.fsPath);
       const parentPath = path.dirname(item.resourceUri.fsPath);
-      const relativePath = path.relative(workspaceRoot, parentPath);
+      const relativePath = path.relative(workspaceRoot, parentPath).split(path.sep).join('/');
       const pattern = relativePath ? `**/${relativePath}/**` : '**';
       
       // Get current priority or default 0
@@ -396,7 +431,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('explorerSort.moveDown', async (item: FileTreeItem) => {
       const fileName = path.basename(item.resourceUri.fsPath);
       const parentPath = path.dirname(item.resourceUri.fsPath);
-      const relativePath = path.relative(workspaceRoot, parentPath);
+      const relativePath = path.relative(workspaceRoot, parentPath).split(path.sep).join('/');
       const pattern = relativePath ? `**/${relativePath}/**` : '**';
       
       const config = vscode.workspace.getConfiguration('explorerSort');
@@ -441,7 +476,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('explorerSort.setPriority', async (item: FileTreeItem) => {
       const fileName = path.basename(item.resourceUri.fsPath);
       const parentPath = path.dirname(item.resourceUri.fsPath);
-      const relativePath = path.relative(workspaceRoot, parentPath);
+      const relativePath = path.relative(workspaceRoot, parentPath).split(path.sep).join('/');
       const pattern = relativePath ? `**/${relativePath}/**` : '**';
       
       const config = vscode.workspace.getConfiguration('explorerSort');

@@ -341,7 +341,7 @@ export class DragDropController implements vscode.TreeDragAndDropController<File
     // 워크스페이스 루트 기준 상대 경로 생성
     const workspaceRoot =
       vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || "";
-    const relativeTargetPath = path.relative(workspaceRoot, targetParentPath);
+    const relativeTargetPath = path.relative(workspaceRoot, targetParentPath).split(path.sep).join("/");
     const pathPattern = relativeTargetPath
       ? `**/${relativeTargetPath}/**`
       : "**/*";
