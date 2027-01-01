@@ -14,7 +14,7 @@ export class SortEngine {
     items: FileTreeItem[],
     rules: SortRule[],
     parentPath: string,
-    defaultSort: 'name' | 'type' | 'modified'
+    defaultSort: 'name' | 'type' | 'modified' | 'gitStatus'
   ): FileTreeItem[] {
     // 각 아이템에 우선순위 계산
     const itemsWithPriority = items.map(item => {
@@ -82,7 +82,7 @@ export class SortEngine {
     const relativePath = path.relative(
       vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '',
       itemPath
-    );
+    ).split(path.sep).join('/');
     
     // micromatch로 glob 패턴 매칭
     return micromatch.isMatch(relativePath, pattern, { 
@@ -150,7 +150,7 @@ export class SortEngine {
   private static defaultComparator(
     a: FileTreeItem,
     b: FileTreeItem,
-    sortType: 'name' | 'type' | 'modified'
+    sortType: 'name' | 'type' | 'modified' | 'gitStatus'
   ): number {
     switch (sortType) {
       case 'name':
@@ -159,6 +159,8 @@ export class SortEngine {
         const extA = path.extname(a.originalName);
         const extB = path.extname(b.originalName);
         return extA.localeCompare(extB) || a.originalName.localeCompare(b.originalName);
+      case 'gitStatus':
+        return (b.gitStatusRank ?? 0) - (a.gitStatusRank ?? 0) || a.originalName.localeCompare(b.originalName);
       case 'modified':
         return (b.mtimeMs ?? 0) - (a.mtimeMs ?? 0) || a.originalName.localeCompare(b.originalName);
       default:
@@ -290,7 +292,7 @@ export class SortEngine {
     const relativePath = path.relative(
       vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || '',
       dirPath
-    );
+    ).split(path.sep).join('/');
 
     return micromatch.isMatch(relativePath, pattern, {
       dot: true,

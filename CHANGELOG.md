@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- Open Git changes, stage and unstage selected files using the bundled VS Code Git extension.
+- Optional Git status sorting with repository-state updates, while preserving custom rules and folder grouping.
+- Cross-platform CI for compilation and tests.
+
+### Fixed
+
+- File context new/paste targets the containing folder, and delete moves files to the operating system trash.
+- Remove duplicate root context actions and provide cross-platform reveal.
+- Reload workspace root gitignore after edits and honor directory patterns.
+- Use portable glob separators in sorting and drag-and-drop rules.
+
+### Security
+
+- Update transitive picomatch dependency to the patched version.
+
 ## [0.3.0] - 2027-01-01
 
 ### Added
@@ -152,7 +171,8 @@ Thanks to [Yuri Machado](https://github.com/Yuri-Machado-Luz) for the original c
 - Condition expressions use regex-based parsing (limited to predefined patterns)
 - No automated tests yet (manual testing only)
 
-[unreleased]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.3.0...HEAD
+[unreleased]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.5...v0.2.0
 [0.1.5]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.4...v0.1.5

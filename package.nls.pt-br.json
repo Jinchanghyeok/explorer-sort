@@ -1,9 +1,7 @@
 {
   "extension.displayName": "Explorer Sort",
   "extension.description": "Ordenação personalizada de arquivos/pastas baseada em regras",
-
   "views.explorerSort.name": "Explorer Sort",
-
   "commands.refresh": "Atualizar",
   "commands.collapseAll": "Recolher Tudo",
   "commands.openFile": "Abrir Arquivo",
@@ -14,7 +12,7 @@
   "commands.newFile": "Novo Arquivo",
   "commands.newFolder": "Nova Pasta",
   "commands.rename": "Renomear",
-  "commands.delete": "Excluir",
+  "commands.delete": "Mover para a lixeira",
   "commands.cut": "Recortar",
   "commands.copy": "Copiar",
   "commands.paste": "Colar",
@@ -24,20 +22,19 @@
   "commands.compareWithSelected": "Comparar com Selecionado",
   "commands.openTimeline": "Abrir Linha do Tempo",
   "commands.openInTerminal": "Abrir no Terminal Integrado",
-  "commands.revealInFinder": "Mostrar no Finder",
+  "commands.revealInFinder": "Mostrar no gerenciador de arquivos",
   "commands.duplicate": "Duplicar",
   "commands.addSortRule": "Adicionar Regra de Ordenação",
   "commands.moveUp": "Subir Prioridade",
   "commands.moveDown": "Descer Prioridade",
   "commands.setPriority": "Definir Prioridade...",
   "commands.revealActiveFile": "Mostrar Arquivo Ativo no Explorer Sort",
-
   "messages.noWorkspace": "Nenhum workspace aberto",
   "messages.refreshed": "Árvore de arquivos atualizada",
   "messages.fileCreated": "Arquivo criado: {0}",
   "messages.folderCreated": "Pasta criada: {0}",
   "messages.renamed": "Renomeado: {0} → {1}",
-  "messages.deleted": "Excluído: {0}",
+  "messages.deleted": "Movido para a lixeira: {0}",
   "messages.cut": "Recortado: {0}",
   "messages.copied": "Copiado: {0}",
   "messages.pasted": "Colado: {0}",
@@ -53,13 +50,12 @@
   "messages.fileNotInWorkspace": "O arquivo ativo não está no workspace atual",
   "messages.fileNotFoundInTree": "Arquivo não encontrado na visualização do Explorer Sort",
   "messages.revealFailed": "Falha ao revelar arquivo no Explorer Sort",
-
   "prompts.fileName": "Nome do arquivo",
   "prompts.folderName": "Nome da pasta",
   "prompts.newName": "Novo nome",
   "prompts.duplicateName": "Nome do duplicado",
-  "prompts.confirmDelete": "Tem certeza que deseja excluir?",
-  "prompts.delete": "Excluir",
+  "prompts.confirmDelete": "Mover \"{0}\" para a lixeira?",
+  "prompts.delete": "Mover para a lixeira",
   "prompts.ruleName": "Nome da regra",
   "prompts.pathPattern": "Padrão de caminho (glob)",
   "prompts.conditionName": "Condição (ex: name === 'app')",
@@ -67,7 +63,6 @@
   "prompts.referenceFile": "Nome do arquivo de referência (opcional)",
   "prompts.offsetValue": "Posição de offset (0: antes, -1: após referência)",
   "prompts.addMoreConditions": "Adicionar outra condição?",
-
   "dragDrop.folderDrop": "Soltar na Pasta",
   "dragDrop.fileDrop": "Soltar no Arquivo",
   "dragDrop.selectAction": "Selecione a ação a executar",
@@ -95,9 +90,8 @@
   "dragDrop.moveAndAdjustError": "Falha ao mover e ajustar posição do arquivo: {0}",
   "dragDrop.filePositioned": "{0} posicionado {1} {2}",
   "dragDrop.positionUpdateError": "Falha ao atualizar configuração: {0}",
-
   "config.rules": "Configuração de regras de ordenação",
-  "config.defaultSort": "Método de ordenação padrão",
+  "config.defaultSort": "Método de ordenação padrão (nome, tipo, modificação ou status do Git)",
   "config.showHiddenFiles": "Mostrar arquivos ocultos",
   "config.excludePatterns": "Array de padrões glob para arquivos/pastas a excluir da visualização da árvore",
   "config.respectGitignore": "Respeitar automaticamente as regras de .gitignore ao mostrar arquivos",
@@ -105,5 +99,8 @@
   "config.viewTitle": "Template de título da visualização do Explorer. Use {folderName} como espaço reservado para o nome da pasta do workspace.",
   "config.fileNesting.enabled": "Ativar agrupamento de arquivos — agrupa arquivos relacionados sob um arquivo pai",
   "config.fileNesting.useNativePatterns": "Usar padrões de agrupamento integrados do VS Code (explorer.fileNesting.patterns) em vez dos padrões personalizados abaixo",
-  "config.fileNesting.patterns": "Padrões de agrupamento de arquivos. Cada entrada tem um glob pai e uma lista de globs filhos. Use ${capture} em filhos para referenciar o wildcard * do padrão pai."
+  "config.fileNesting.patterns": "Padrões de agrupamento de arquivos. Cada entrada tem um glob pai e uma lista de globs filhos. Use ${capture} em filhos para referenciar o wildcard * do padrão pai.",
+  "commands.gitOpenChange": "Abrir alterações do Git",
+  "commands.gitStage": "Preparar arquivo",
+  "commands.gitUnstage": "Retirar arquivo da área de preparação"
 }

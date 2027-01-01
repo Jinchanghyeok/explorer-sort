@@ -15,7 +15,7 @@ export class ConfigManager {
 
     return {
       rules: config.get<SortRule[]>("rules", []),
-      defaultSort: config.get<"name" | "type" | "modified">(
+      defaultSort: config.get<"name" | "type" | "modified" | "gitStatus">(
         "defaultSort",
         "name",
       ),

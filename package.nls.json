@@ -1,9 +1,7 @@
 {
   "extension.displayName": "Explorer Sort",
   "extension.description": "Custom rule-based file/folder sorting",
-
   "views.explorerSort.name": "Explorer Sort",
-
   "commands.refresh": "Refresh",
   "commands.collapseAll": "Collapse All",
   "commands.openFile": "Open File",
@@ -14,7 +12,7 @@
   "commands.newFile": "New File",
   "commands.newFolder": "New Folder",
   "commands.rename": "Rename",
-  "commands.delete": "Delete",
+  "commands.delete": "Move to Trash",
   "commands.cut": "Cut",
   "commands.copy": "Copy",
   "commands.paste": "Paste",
@@ -24,20 +22,19 @@
   "commands.compareWithSelected": "Compare with Selected",
   "commands.openTimeline": "Open Timeline",
   "commands.openInTerminal": "Open in Integrated Terminal",
-  "commands.revealInFinder": "Reveal in Finder",
+  "commands.revealInFinder": "Reveal in File Manager",
   "commands.duplicate": "Duplicate",
   "commands.addSortRule": "Add Sort Rule",
   "commands.moveUp": "Move Priority Up",
   "commands.moveDown": "Move Priority Down",
   "commands.setPriority": "Set Priority...",
   "commands.revealActiveFile": "Reveal Active File in Explorer Sort",
-
   "messages.noWorkspace": "No workspace is opened",
   "messages.refreshed": "File tree refreshed",
   "messages.fileCreated": "File created: {0}",
   "messages.folderCreated": "Folder created: {0}",
   "messages.renamed": "Renamed: {0} → {1}",
-  "messages.deleted": "Deleted: {0}",
+  "messages.deleted": "Moved to Trash: {0}",
   "messages.cut": "Cut: {0}",
   "messages.copied": "Copied: {0}",
   "messages.pasted": "Pasted: {0}",
@@ -53,13 +50,12 @@
   "messages.fileNotInWorkspace": "Active file is not in current workspace",
   "messages.fileNotFoundInTree": "File not found in Explorer Sort view",
   "messages.revealFailed": "Failed to reveal file in Explorer Sort",
-
   "prompts.fileName": "File name",
   "prompts.folderName": "Folder name",
   "prompts.newName": "New name",
   "prompts.duplicateName": "Duplicate name",
-  "prompts.confirmDelete": "Are you sure you want to delete?",
-  "prompts.delete": "Delete",
+  "prompts.confirmDelete": "Move \"{0}\" to Trash?",
+  "prompts.delete": "Move to Trash",
   "prompts.ruleName": "Rule name",
   "prompts.pathPattern": "Path pattern (glob)",
   "prompts.conditionName": "Condition (e.g., name === 'app')",
@@ -67,7 +63,6 @@
   "prompts.referenceFile": "Reference file name (optional)",
   "prompts.offsetValue": "Offset position (0: before, -1: after reference)",
   "prompts.addMoreConditions": "Add another condition?",
-
   "dragDrop.folderDrop": "Folder Drop",
   "dragDrop.fileDrop": "File Drop",
   "dragDrop.selectAction": "Select action to perform",
@@ -93,9 +88,8 @@
   "dragDrop.moveAndAdjustError": "File move and position adjustment failed: {0}",
   "dragDrop.filePositioned": "{0} positioned {1} {2}",
   "dragDrop.positionUpdateError": "Configuration update failed: {0}",
-  
   "config.rules": "Sort rules configuration",
-  "config.defaultSort": "Default sort method",
+  "config.defaultSort": "Default sorting method (name, type, modified, or Git status)",
   "config.showHiddenFiles": "Show hidden files",
   "config.excludePatterns": "Array of glob patterns for files/folders to exclude from the tree view",
   "config.respectGitignore": "Automatically respect .gitignore rules when showing files",
@@ -103,5 +97,8 @@
   "config.viewTitle": "Explorer view title template. Use {folderName} as a placeholder for the workspace folder name.",
   "config.fileNesting.enabled": "Enable file nesting — group related files under a parent file",
   "config.fileNesting.useNativePatterns": "Use VS Code's built-in explorer.fileNesting.patterns instead of the custom patterns below",
-  "config.fileNesting.patterns": "File nesting patterns. Each entry has a parent glob and a list of child globs. Use ${capture} in children to reference the * wildcard from the parent pattern."
+  "config.fileNesting.patterns": "File nesting patterns. Each entry has a parent glob and a list of child globs. Use ${capture} in children to reference the * wildcard from the parent pattern.",
+  "commands.gitOpenChange": "Open Git Changes",
+  "commands.gitStage": "Stage File",
+  "commands.gitUnstage": "Unstage File"
 }

@@ -39,14 +39,16 @@ export class FilterEngine {
   /**
    * 파일/폴더가 제외되어야 하는지 종합 판단
    */
-  public shouldExclude(relativePath: string, fileName: string): boolean {
+  public shouldExclude(relativePath: string, fileName: string, isDirectory = false): boolean {
+    // Ignore patterns use POSIX-style separators on every OS.
+    relativePath = relativePath.split(path.sep).join('/');
     // 1. 커스텀 패턴 체크
     if (this.matchesExcludePattern(relativePath, fileName)) {
       return true;
     }
 
     // 2. .gitignore 규칙 체크
-    if (this.respectGitignore && this.isGitignored(relativePath)) {
+    if (this.respectGitignore && this.isGitignored(isDirectory ? relativePath + '/' : relativePath)) {
       return true;
     }
 
@@ -113,7 +115,9 @@ export class FilterEngine {
   /**
    * .gitignore 파일 로드 및 파싱
    */
-  private loadGitignore(): void {
+  public loadGitignore(): void {
+    this.gitignoreRules = null;
+    if (!this.respectGitignore) return;
     const gitignorePath = path.join(this.workspaceRoot, '.gitignore');
 
     if (!fs.existsSync(gitignorePath)) {

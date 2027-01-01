@@ -86,3 +86,19 @@ test('offset sorting preserves the original relative order of multiple matches',
   ]);
   assert.deepEqual(sorted.map(i => i.originalName), ['reference.js', 'a.ts', 'b.ts']);
 });
+
+test('Git status sorting keeps explicit priorities and folder grouping', () => {
+  const items = [
+    { ...item('conflict.ts'), gitStatusRank: 3 },
+    { ...item('modified.ts'), gitStatusRank: 2 },
+    { ...item('staged.ts'), gitStatusRank: 1 },
+    { ...item('clean.ts'), gitStatusRank: 0 },
+    { ...item('z-folder', 'directory'), gitStatusRank: 2 },
+    { ...item('a-folder', 'directory'), gitStatusRank: 0 },
+    { ...item('pinned.ts'), gitStatusRank: 0 },
+  ];
+  const sorted = SortEngine.sortItems(items, [{
+    name:'pin',pathPattern:'**',priorities:[{condition:"name === 'pinned.ts'",priority:1}]
+  }],folder,'gitStatus');
+  assert.deepEqual(sorted.map(i=>i.originalName),['pinned.ts','z-folder','a-folder','conflict.ts','modified.ts','staged.ts','clean.ts']);
+});
