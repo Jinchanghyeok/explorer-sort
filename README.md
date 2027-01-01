@@ -116,9 +116,41 @@ Drag an item to the empty root area to move it to the workspace root after selec
 
 ### Git integration
 
-Right-click changed files to **Open Git Changes**, **Stage File**, or **Unstage File**. These actions use VS Code's built-in Git extension for the selected file only. Conflicts can be viewed, but must be resolved and staged using the native Source Control view. Git integration is optional; if Git is unavailable, normal sorting and file operations continue.
+Right-click changed files to **Open Git Changes**, **Stage File**, or **Unstage File**. These actions use VS Code's built-in Git extension. Stage and unstage can act on multiple explicitly selected files; folders and unresolved conflicts are skipped. Single-file actions remain single-file. Conflicts can be viewed, but must be resolved and staged using the native Source Control view. Git integration is optional; if Git is unavailable, normal sorting and file operations continue.
 
 Set `"explorerSort.defaultSort": "gitStatus"` to sort conflicts first, then working-tree changes (including new files), staged changes, and clean items. Custom priority and offset rules and folder-first grouping still take precedence. Directory and nested parent rank reflects changes within them. Deleted files are not recreated as tree entries; use the Source Control view for changes to absent files.
+
+Use the **Filter by Git Status** toolbar button or set `"explorerSort.git.filter": "changed"`. Available values: `all`, `changed`, `staged`, `modified`, `untracked`, `conflicts`. Existing ancestor folders and nesting parents remain visible; hidden/excluded paths stay excluded. Git status labels identify changed files. If the bundled Git extension is unavailable, the ordinary tree remains usable. Older Git API versions may not expose separately grouped untracked files; use the native Source Control view for those. Git stage/unstage skips paths with glob metacharacters to prevent unintended pathspec matches.
+
+Right-click a file and choose **Git File History** to browse the latest 50 commits for its current path and open a selected revision read-only. History across renames is not guaranteed.
+
+### Multi-selection and drag & drop
+
+Select files and folders using the platform's normal selection modifiers. Copy, cut, paste, trash, copy paths and internal drag/drop support multiple selections. A failed cut remains available for another paste attempt. External local file drops are copies only, with confirmation. Existing destinations are never replaced. Single-item commands are kept out of multi-selection context menus.
+
+### Sorting profiles and presets
+
+Use **Manage Sort Profiles** to save or switch workspace profiles, apply presets, export JSON to an unsaved editor, import validated JSON, or restore the previous settings snapshot. Use **Edit Sort Rules** and **Preview Sort Rules** to configure and inspect ordering. In addition to name, type, modified and Git status, `explorerSort.defaultSort` supports `size` (larger first) and `created` (newest first). Custom rule priorities and folder grouping still take precedence.
+
+### Productivity
+
+- **Copy Import Path** uses explicit import aliases or a path relative to the active source editor.
+- **Open Related File** finds matching same-stem siblings in the current folder.
+- **Toggle Favorite**, **Open Favorites**, and **Open Recent Files** keep per-workspace shortcuts; recent files are tracked from active text editors.
+- **New File from Template** creates a file in the selected folder or the selected file's containing folder, without overwriting.
+
+Example settings:
+
+```json
+{
+  "explorerSort.importAliases": { "@": "src", "@components/*": "src/components/*" },
+  "explorerSort.fileTemplates": [
+    { "name": "TypeScript module", "filename": "module.ts", "content": "export const ${name} = {};" }
+  ]
+}
+```
+
+Aliases are explicitly configured, not automatically inferred from tsconfig. Templates support `${fileName}` and `${name}` placeholders.
 
 ### Manual Configuration
 
@@ -157,7 +189,7 @@ Edit `.vscode/settings.json` in your workspace:
 | Setting                              | Type    | Default  | Description                                            |
 | ------------------------------------ | ------- | -------- | ------------------------------------------------------ |
 | `explorerSort.rules`                 | Array   | `[]`     | Array of sorting rules                                 |
-| `explorerSort.defaultSort`           | String  | `"name"` | Default sorting method (name/type/modified/gitStatus)            |
+| `explorerSort.defaultSort`           | String  | `"name"` | Default sorting method (name/type/modified/gitStatus/size/created)            |
 | `explorerSort.showHiddenFiles`       | Boolean | `true`   | Show hidden files (dot-prefixed)                       |
 | `explorerSort.excludePatterns`       | Array   | `[]`     | Glob patterns to exclude files/folders from tree view  |
 | `explorerSort.respectGitignore`      | Boolean | `false`  | Automatically respect .gitignore rules                 |
@@ -278,7 +310,7 @@ Control which files and folders appear in your Explorer Sort view:
   - Supports exact names: `"node_modules"`, `".env"`
   - Supports glob patterns: `"**/*.test.ts"`, `"**/build/**"`
   - Case-sensitive matching
-- **`respectGitignore`**: When enabled, automatically hides files ignored by `.gitignore`
+- **`respectGitignore`**: When enabled, automatically hides files ignored by root or nested `.gitignore`
   - Reads `.gitignore` from workspace root
   - Updates automatically when `.gitignore` changes
 - **`respectVsCodeExclude`**: Integrates with VS Code's native `files.exclude` setting
@@ -430,17 +462,20 @@ git push origin feature/my-feature
 
 - [x] Publish to VS Code Marketplace
 - [x] Add Git status sorting
-- [ ] Add file size sorting
+- [x] Add file size and creation-date sorting
 - [ ] Custom icon support for file types
-- [ ] Workspace-specific sorting profiles
-- [ ] Import/export sorting configurations
-- [ ] Performance optimization for large projects
+- [x] Workspace-specific sorting profiles
+- [x] Import/export sorting configurations
+- [x] Cache nested ignore rules and pre-filter excluded entries
+- [ ] Further performance optimization for large projects
 - [x] Add automated unit and mocked extension-handler tests
 - [ ] Add real extension-host integration tests
 
 ## 🐛 Known Issues
 
-- None yet! Please report any bugs you find.
+- The custom tree currently uses the first workspace folder. Multi-root workspaces are not fully supported.
+- Git history follows the current file path, and absent deleted files are managed in native Source Control.
+- Please report any bugs you find.
 
 ## 📄 License
 

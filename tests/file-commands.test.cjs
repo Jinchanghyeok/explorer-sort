@@ -12,11 +12,12 @@ function activateForTest(root) {
   const errors = [];
   let input, confirmation, deleteError;
   let selection = [];
-  const trashCalls = [];
+  const trashCalls = [], warnings = [], cuts = new Set();
+  let clipboardText;
   let refreshCount = 0;
   const uri = (fsPath) => ({ fsPath });
   const vscode = {
-    env: { language: 'en' },
+    env: { language: 'en', clipboard: { writeText: async text => { clipboardText = text; } } },
     Uri: { file: uri },
     ViewColumn: { Beside: -2 },
     workspace: {
@@ -36,8 +37,8 @@ function activateForTest(root) {
     },
     window: {
       registerFileDecorationProvider: () => ({}),
-      createTreeView: () => ({ get selection() { return selection; } }),
-      showWarningMessage: async () => confirmation,
+      createTreeView: (_, options) => { assert.equal(options.canSelectMany, true); return { get selection() { return selection; } }; },
+      showWarningMessage: async message => { warnings.push(message); return confirmation; },
       showInputBox: async () => input,
       showInformationMessage: () => {},
       showErrorMessage: (message) => errors.push(message),
@@ -62,8 +63,8 @@ function activateForTest(root) {
     }
     if (request === './dragDropController') return { DragDropController: class {} };
     if (request === './cutDecorationProvider') return { CutFileDecorationProvider: class {
-      addCutFile() {}
-      removeCutFile() {}
+      addCutFile(uri) { cuts.add(uri.fsPath); }
+      removeCutFile(uri) { cuts.delete(uri.fsPath); }
     } };
     return originalLoad.call(this, request, ...rest);
   };
@@ -77,7 +78,8 @@ function activateForTest(root) {
     Module._load = originalLoad;
   }
   return {
-    root, calls, errors, uri, trashCalls,
+    root, calls, errors, uri, trashCalls, warnings, cuts,
+    clipboardText: () => clipboardText,
     setConfirmation: value => { confirmation = value; },
     setDeleteError: value => { deleteError = value; },
     setSelection: value => { selection = value; },
@@ -301,4 +303,82 @@ test('delete requests native trash and never falls back to permanent deletion', 
   assert.match(app.errors[0], /Trash unavailable/);
   assert.ok(fs.existsSync(target.resourceUri.fsPath));
   assert.equal(app.refreshes(), 1);
+});
+
+test('bulk operations preserve unselected files, deduplicate nested selections and retain failed cut items', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'explorer-sort-bulk-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const app = activateForTest(root);
+  const item = (name, type = 'file') => ({ type, resourceUri: app.uri(path.join(root, name)) });
+  for (const dir of ['src', 'src/nested', 'dest', 'retry']) fs.mkdirSync(path.join(root, dir));
+  for (const file of ['src/a.ts', 'src/b.ts', 'src/nested/child.ts', 'src/untouched.ts', 'dest/b.ts']) {
+    fs.writeFileSync(path.join(root, file), file);
+  }
+  const a = item('src/a.ts'), b = item('src/b.ts'), child = item('src/nested/child.ts');
+  const folder = item('src/nested', 'directory'), untouched = item('src/untouched.ts');
+  const dest = item('dest','directory'), retry = item('retry', 'directory');
+
+  // A click outside the active selection must operate on the clicked item alone.
+  app.setSelection([a,b]);
+  app.run('cut', untouched);
+  assert.deepEqual([...app.cuts], [untouched.resourceUri.fsPath]);
+  app.run('copy', a, [a,b]);
+  assert.equal(app.cuts.size, 0);
+  await app.run('copyPath', a, [a,b]);
+  assert.equal(app.clipboardText(), [a.resourceUri.fsPath,b.resourceUri.fsPath].join('\n'));
+  await app.run('paste', dest);
+  assert.equal(fs.readFileSync(path.join(root,'dest/a.ts'),'utf8'), 'src/a.ts');
+  assert.equal(fs.readFileSync(path.join(root,'dest/b.ts'),'utf8'), 'dest/b.ts');
+  assert.equal(fs.existsSync(path.join(root,'dest/untouched.ts')), false);
+
+  // A selected folder subsumes its selected descendant; partial cut keeps failures for retry.
+  fs.unlinkSync(path.join(root,'dest/a.ts'));
+  app.run('cut', a, [a,b,folder,child,a]);
+  assert.equal(app.cuts.size, 3);
+  await app.run('paste', dest);
+  assert.equal(fs.existsSync(a.resourceUri.fsPath), false);
+  assert.equal(fs.readFileSync(path.join(root,'dest/nested/child.ts'),'utf8'), 'src/nested/child.ts');
+  assert.deepEqual([...app.cuts], [b.resourceUri.fsPath]);
+  await app.run('paste', retry);
+  assert.equal(fs.readFileSync(path.join(root,'retry/b.ts'),'utf8'), 'src/b.ts');
+  assert.equal(app.cuts.size, 0);
+  assert.ok(fs.existsSync(untouched.resourceUri.fsPath));
+
+  // Single-item operations never silently mutate the first member of a selection.
+  app.setSelection([item('dest/a.ts'), item('dest/b.ts')]);
+  app.setInput('should-not-rename.ts');
+  await app.run('rename');
+  assert.ok(fs.existsSync(path.join(root,'dest/a.ts')));
+  assert.ok(app.warnings.some(message => /exactly one/.test(message)));
+
+  // A bulk trash confirmation uses each actual top-level item, never the root.
+  app.setConfirmation('Move to Trash');
+  const destinationChild = item('dest/nested/child.ts');
+  const destinationFolder = item('dest/nested','directory');
+  await app.run('delete', destinationFolder, [item('', 'directory'), destinationFolder, destinationChild, untouched]);
+  assert.deepEqual(app.trashCalls.map(([uri]) => uri.fsPath), [destinationFolder.resourceUri.fsPath, untouched.resourceUri.fsPath]);
+  assert.ok(app.trashCalls.every(([, opts]) => opts.recursive && opts.useTrash));
+  assert.equal(app.trashCalls.some(([uri]) => uri.fsPath === root), false);
+});
+
+test('bulk paste rejects ambiguous destinations and filesystem entries reached through outside symlinks', {skip:process.platform === 'win32'}, async t => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(),'explorer-sort-scope-'));
+  t.after(() => fs.rmSync(temp,{recursive:true,force:true}));
+  const root = path.join(temp,'workspace'), outside = path.join(temp,'outside');
+  fs.mkdirSync(root); fs.mkdirSync(outside);
+  fs.mkdirSync(path.join(root,'a')); fs.mkdirSync(path.join(root,'b'));
+  fs.symlinkSync(outside,path.join(root,'out'));
+  fs.writeFileSync(path.join(outside,'secret.txt'),'outside');
+  fs.writeFileSync(path.join(root,'source.txt'),'inside');
+  const app = activateForTest(root);
+  const item = (name, type='file') => ({type,resourceUri:app.uri(path.join(root,name))});
+  app.run('copy',item('source.txt'));
+  app.setSelection([item('a','directory'),item('b','directory')]);
+  await app.run('paste');
+  assert.ok(app.warnings.some(m=>/destination/.test(m)));
+  await app.run('paste',item('out','directory'));
+  assert.equal(fs.existsSync(path.join(outside,'source.txt')),false);
+  app.setConfirmation('Move to Trash');
+  await app.run('delete',item('out/secret.txt'));
+  assert.equal(app.trashCalls.length,0);
 });

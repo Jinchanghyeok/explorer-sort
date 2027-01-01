@@ -31,12 +31,17 @@ test('tree and drag/drop work through VS Code API boundary', async t => {
   for(const f of ['a.ts','a.js','a.js.map','src/move.txt','src/collision.txt','collision.txt','src/sub/keep.txt']) {
     fs.writeFileSync(path.join(root,f),f);
   }
-  const uri = fsPath => ({fsPath, toString:()=>fsPath});
+  const uri = fsPath => ({fsPath, scheme:'file', authority:'', toString:()=>fsPath});
+  const parseUri = value => {
+    if (value.startsWith('file:')) return uri(require('node:url').fileURLToPath(value));
+    if (value.startsWith('https:')) return {scheme:'https'};
+    return uri(value);
+  };
   const warnings = [], information = [], renames = [], configChanges=[];
   const settings = {'fileNesting.enabled':true,'fileNesting.useNativePatterns':true};
   let nativePatterns = {'*.ts':'${capture}.js','*.js':'${capture}.js.map'};
   const vscode = {
-    Uri:{file:uri,parse:uri},env:{language:'pt-br'},
+    Uri:{file:uri,parse:parseUri},env:{language:'pt-br'},
     TreeItemCollapsibleState:{None:0,Collapsed:1},ThemeIcon:{Folder:'folder',File:'file'},
     EventEmitter: class {event=()=>{};fire(){}},
     FileType:{File:1,Directory:2},
@@ -98,14 +103,38 @@ test('tree and drag/drop work through VS Code API boundary', async t => {
     assert.match(information.at(-1),/1 item/);
     assert.match(warnings.at(-1),/Destination already exists/);
   });
+  await t.test('multiple items drop onto a file and move to its containing folder',async()=>{
+    fs.writeFileSync(path.join(root,'src/one.txt'),'one');
+    fs.writeFileSync(path.join(root,'src/two.txt'),'two');
+    const target=await provider.findItemByPath(path.join(root,'collision.txt'));
+    await dnd.handleDrop(target,transfer([path.join(root,'src/one.txt'),path.join(root,'src/two.txt')]),{});
+    assert.equal(fs.readFileSync(path.join(root,'one.txt'),'utf8'),'one');
+    assert.equal(fs.readFileSync(path.join(root,'two.txt'),'utf8'),'two');
+  });
+  await t.test('external file URI drop copies without replacing destinations or moving the original',async()=>{
+    const external=fs.mkdtempSync(path.join(os.tmpdir(),'explorer-external-'));
+    t.after(()=>fs.rmSync(external,{recursive:true,force:true}));
+    const source=path.join(external,'import.txt');
+    fs.writeFileSync(source,'import content');
+    const uriList=require('node:url').pathToFileURL(source).toString()+'\r\nhttps://example.invalid/file.txt';
+    const data={get:key=>key==='text/uri-list'?{asString:async()=>uriList}:undefined};
+    const target=await provider.findItemByPath(path.join(root,'src'));
+    await dnd.handleDrop(target,data,{});
+    assert.equal(fs.readFileSync(path.join(root,'src/import.txt'),'utf8'),'import content');
+    assert.equal(fs.readFileSync(source,'utf8'),'import content');
+    fs.writeFileSync(source,'changed');
+    await dnd.handleDrop(target,data,{});
+    assert.equal(fs.readFileSync(path.join(root,'src/import.txt'),'utf8'),'import content');
+    assert.equal(fs.readFileSync(source,'utf8'),'changed');
+  });
   await t.test('cannot move a directory into its own descendant',async()=>{
     const sub=await provider.findItemByPath(path.join(root,'src/sub'));
     await dnd.handleDrop(sub,transfer([path.join(root,'src')]),{});
-    assert.equal(renames.length,1);
+    assert.equal(renames.length,3);
     assert.ok(fs.existsSync(path.join(root,'src/sub/keep.txt')));
     const nestedFile=await provider.findItemByPath(path.join(root,'src/sub/keep.txt'));
     await dnd.handleDrop(nestedFile,transfer([path.join(root,'src')]),{});
-    assert.equal(renames.length,1);
+    assert.equal(renames.length,3);
   });
 });
 test('configuration and command localization keys are present in every package locale',()=>{

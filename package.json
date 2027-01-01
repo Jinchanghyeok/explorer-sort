@@ -2,7 +2,7 @@
   "name": "explorer-sort",
   "displayName": "%extension.displayName%",
   "description": "%extension.description%",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "jinchanghyeok",
   "author": {
     "name": "Jin Chang",
@@ -177,6 +177,54 @@
       {
         "command": "explorerSort.gitUnstage",
         "title": "%commands.gitUnstage%"
+      },
+      {
+        "command": "explorerSort.gitHistory",
+        "title": "%commands.gitHistory%"
+      },
+      {
+        "command": "explorerSort.gitFilter",
+        "title": "%commands.gitFilter%",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "explorerSort.copyImportPath",
+        "title": "%commands.copyImportPath%"
+      },
+      {
+        "command": "explorerSort.openRelatedFile",
+        "title": "%commands.openRelatedFile%"
+      },
+      {
+        "command": "explorerSort.toggleFavorite",
+        "title": "%commands.toggleFavorite%"
+      },
+      {
+        "command": "explorerSort.openFavorites",
+        "title": "%commands.openFavorites%"
+      },
+      {
+        "command": "explorerSort.openRecentFiles",
+        "title": "%commands.openRecentFiles%"
+      },
+      {
+        "command": "explorerSort.newFileFromTemplate",
+        "title": "%commands.newFileFromTemplate%"
+      },
+      {
+        "command": "explorerSort.manageSortProfiles",
+        "title": "%commands.manageSortProfiles%",
+        "category": "Explorer Sort"
+      },
+      {
+        "command": "explorerSort.editSortRules",
+        "title": "%commands.editSortRules%",
+        "category": "Explorer Sort"
+      },
+      {
+        "command": "explorerSort.previewSortRules",
+        "title": "%commands.previewSortRules%",
+        "category": "Explorer Sort"
       }
     ],
     "menus": {
@@ -205,57 +253,87 @@
           "command": "explorerSort.addSortRule",
           "when": "view == explorerSort",
           "group": "navigation@5"
+        },
+        {
+          "command": "explorerSort.gitFilter",
+          "when": "view == explorerSort",
+          "group": "navigation@7"
+        },
+        {
+          "command": "explorerSort.openFavorites",
+          "when": "view == explorerSort",
+          "group": "8_productivity@1"
+        },
+        {
+          "command": "explorerSort.openRecentFiles",
+          "when": "view == explorerSort",
+          "group": "8_productivity@2"
+        },
+        {
+          "command": "explorerSort.manageSortProfiles",
+          "when": "view == explorerSort",
+          "group": "3_sorting"
+        },
+        {
+          "command": "explorerSort.editSortRules",
+          "when": "view == explorerSort",
+          "group": "3_sorting"
+        },
+        {
+          "command": "explorerSort.previewSortRules",
+          "when": "view == explorerSort",
+          "group": "3_sorting"
         }
       ],
       "view/item/context": [
         {
           "command": "explorerSort.openToSide",
-          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
           "group": "0_open@1"
         },
         {
           "command": "explorerSort.openWith",
-          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
           "group": "0_open@2"
         },
         {
           "command": "explorerSort.revealInFinder",
-          "when": "view == explorerSort && viewItem",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
           "group": "0_open@3"
         },
         {
           "command": "explorerSort.openInTerminal",
-          "when": "view == explorerSort && viewItem == directory",
+          "when": "view == explorerSort && viewItem == directory && !listMultiSelection",
           "group": "0_open@4"
         },
         {
           "command": "explorerSort.findInFolder",
-          "when": "view == explorerSort && viewItem == directory",
+          "when": "view == explorerSort && viewItem == directory && !listMultiSelection",
           "group": "0_open@5"
         },
         {
           "command": "explorerSort.selectForCompare",
-          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
           "group": "1_compare@1"
         },
         {
           "command": "explorerSort.compareWithSelected",
-          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
           "group": "1_compare@2"
         },
         {
           "command": "explorerSort.openTimeline",
-          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
           "group": "1_compare@3"
         },
         {
           "command": "explorerSort.newFile",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && !listMultiSelection",
           "group": "2_new@1"
         },
         {
           "command": "explorerSort.newFolder",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && !listMultiSelection",
           "group": "2_new@2"
         },
         {
@@ -270,7 +348,7 @@
         },
         {
           "command": "explorerSort.paste",
-          "when": "view == explorerSort",
+          "when": "view == explorerSort && !listMultiSelection",
           "group": "3_clipboard@3"
         },
         {
@@ -285,12 +363,12 @@
         },
         {
           "command": "explorerSort.rename",
-          "when": "view == explorerSort && viewItem",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
           "group": "5_edit@1"
         },
         {
           "command": "explorerSort.duplicate",
-          "when": "view == explorerSort && viewItem",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
           "group": "5_edit@2"
         },
         {
@@ -300,27 +378,27 @@
         },
         {
           "command": "explorerSort.revealInExplorer",
-          "when": "view == explorerSort && viewItem",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
           "group": "6_reveal@1"
         },
         {
           "command": "explorerSort.moveUp",
-          "when": "view == explorerSort && viewItem",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
           "group": "7_priority@1"
         },
         {
           "command": "explorerSort.moveDown",
-          "when": "view == explorerSort && viewItem",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
           "group": "7_priority@2"
         },
         {
           "command": "explorerSort.setPriority",
-          "when": "view == explorerSort && viewItem",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
           "group": "7_priority@3"
         },
         {
           "command": "explorerSort.gitOpenChange",
-          "when": "view == explorerSort && viewItem =~ /^file\\.git/",
+          "when": "view == explorerSort && viewItem =~ /^file\\.git/ && !listMultiSelection",
           "group": "1_git@1"
         },
         {
@@ -332,83 +410,113 @@
           "command": "explorerSort.gitUnstage",
           "when": "view == explorerSort && viewItem =~ /^file\\.git(Staged|Both)$/",
           "group": "1_git@3"
+        },
+        {
+          "command": "explorerSort.gitHistory",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
+          "group": "1_git@4"
+        },
+        {
+          "command": "explorerSort.copyImportPath",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
+          "group": "4_path@3"
+        },
+        {
+          "command": "explorerSort.openRelatedFile",
+          "when": "view == explorerSort && viewItem =~ /^file(\\.|$)/ && !listMultiSelection",
+          "group": "8_productivity@1"
+        },
+        {
+          "command": "explorerSort.toggleFavorite",
+          "when": "view == explorerSort && viewItem && !listMultiSelection",
+          "group": "8_productivity@2"
+        },
+        {
+          "command": "explorerSort.newFileFromTemplate",
+          "when": "view == explorerSort && !listMultiSelection",
+          "group": "2_new@3"
+        },
+        {
+          "command": "explorerSort.previewSortRules",
+          "when": "view == explorerSort && viewItem == directory && !listMultiSelection",
+          "group": "3_sorting"
         }
       ]
     },
     "keybindings": [
       {
         "command": "explorerSort.cut",
-        "key": "cmd+x",
+        "key": "ctrl+x",
         "mac": "cmd+x",
         "win": "ctrl+x",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.copy",
-        "key": "cmd+c",
+        "key": "ctrl+c",
         "mac": "cmd+c",
         "win": "ctrl+c",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.paste",
-        "key": "cmd+v",
+        "key": "ctrl+v",
         "mac": "cmd+v",
         "win": "ctrl+v",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.delete",
-        "key": "cmd+backspace",
+        "key": "delete",
         "mac": "cmd+backspace",
         "win": "delete",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.rename",
-        "key": "enter",
-        "when": "focusedView == explorerSort"
+        "key": "f2",
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.copyPath",
-        "key": "alt+cmd+c",
+        "key": "ctrl+alt+c",
         "mac": "alt+cmd+c",
         "win": "ctrl+alt+c",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.copyRelativePath",
-        "key": "shift+alt+cmd+c",
+        "key": "ctrl+shift+alt+c",
         "mac": "shift+alt+cmd+c",
         "win": "ctrl+shift+alt+c",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.revealInFinder",
-        "key": "shift+cmd+r",
+        "key": "ctrl+shift+r",
         "mac": "shift+cmd+r",
-        "when": "focusedView == explorerSort && isMac"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.moveUp",
         "key": "ctrl+shift+up",
         "mac": "cmd+shift+up",
         "win": "ctrl+shift+up",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.moveDown",
         "key": "ctrl+shift+down",
         "mac": "cmd+shift+down",
         "win": "ctrl+shift+down",
-        "when": "focusedView == explorerSort"
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.setPriority",
-        "key": "ctrl+shift+p",
-        "mac": "cmd+shift+p",
-        "win": "ctrl+shift+p",
-        "when": "focusedView == explorerSort"
+        "key": "ctrl+alt+p",
+        "mac": "cmd+alt+p",
+        "win": "ctrl+alt+p",
+        "when": "focusedView == explorerSort && listFocus && !inputFocus"
       },
       {
         "command": "explorerSort.revealActiveFile",
@@ -433,7 +541,9 @@
             "name",
             "type",
             "modified",
-            "gitStatus"
+            "gitStatus",
+            "size",
+            "created"
           ],
           "description": "%config.defaultSort%"
         },
@@ -527,6 +637,66 @@
               }
             ]
           ]
+        },
+        "explorerSort.git.filter": {
+          "type": "string",
+          "default": "all",
+          "enum": [
+            "all",
+            "changed",
+            "staged",
+            "modified",
+            "untracked",
+            "conflicts"
+          ],
+          "description": "%config.git.filter%"
+        },
+        "explorerSort.importAliases": {
+          "type": "object",
+          "scope": "resource",
+          "default": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "%config.importAliases%",
+          "examples": [
+            {
+              "@": "src",
+              "@components/*": "src/components/*"
+            }
+          ]
+        },
+        "explorerSort.fileTemplates": {
+          "type": "array",
+          "scope": "resource",
+          "default": [
+            {
+              "name": "TypeScript module",
+              "filename": "module.ts",
+              "content": "export {};\n"
+            }
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "filename",
+              "content"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              },
+              "content": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "%config.fileTemplates%"
         }
       }
     }

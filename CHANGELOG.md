@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Added
+
+- Git status filters for changed, staged, modified, untracked and conflicted files, retaining ancestor folders and nesting context.
+- Localized Git status labels, selected-file batch stage/unstage, and read-only Git file history.
+- Multi-selection for copy, cut, paste, trash, path copying and internal drag/drop; confirmed copy-only local external file drops.
+- Workspace sorting profiles, presets, validation, JSON import/export, previous-settings restore, rule editor and preview; file-size and creation-time sorting.
+- Explicit import alias paths, related-file navigation, persistent workspace favorites, recent files and file templates.
+- Nested .gitignore rules and VS Code sibling-conditional file exclusions, with cached matching and early filtering.
+
+### Fixed
+
+- Preserve failed cut entries, block ambiguous destinations and unsafe workspace paths, and guard single-item actions during multiple selection.
+- Improve keyboard shortcuts on Linux and avoid shortcut conflicts with text inputs.
+- Skip ambiguous Git pathspec names during batch operations rather than risk touching unselected files.
+- Refresh nested ignore rules on filesystem changes and avoid unnecessary filesystem stat calls for excluded entries.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added
@@ -171,7 +189,8 @@ Thanks to [Yuri Machado](https://github.com/Yuri-Machado-Luz) for the original c
 - Condition expressions use regex-based parsing (limited to predefined patterns)
 - No automated tests yet (manual testing only)
 
-[unreleased]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.4.0...HEAD
+[unreleased]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Jinchanghyeok/explorer-sort/compare/v0.1.5...v0.2.0
