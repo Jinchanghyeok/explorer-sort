@@ -60,7 +60,7 @@ export class SortEngine {
       if (this.matchesPattern(itemPath, rule.pathPattern, parentPath)) {
         // 우선순위 규칙 평가
         for (const priorityRule of rule.priorities) {
-          if (this.evaluateCondition(priorityRule.condition, itemName, item.type)) {
+          if (this.evaluateCondition(priorityRule.condition, itemName, item.type, path.basename(path.dirname(itemPath)))) {
             return priorityRule.priority;
           }
         }
@@ -97,9 +97,16 @@ export class SortEngine {
   private static evaluateCondition(
     condition: string,
     itemName: string,
-    itemType: 'file' | 'directory'
+    itemType: 'file' | 'directory',
+    parentName: string
   ): boolean {
     try {
+      // Match a module entry file, e.g. users/users.tsx.
+      const folderNameMatch = condition.match(/^\s*name\.equalToFolderNameAndEndsWith\(\s*['"]([^'"]+)['"]\s*\)\s*$/);
+      if (folderNameMatch) {
+        return itemType === 'file' && itemName === parentName + folderNameMatch[1];
+      }
+
       // name === 'app' 형태의 조건 파싱
       const nameMatch = condition.match(/name\s*===\s*['"]([^'"]+)['"]/);
       if (nameMatch) {
@@ -214,7 +221,7 @@ export class SortEngine {
     const matchingItems: Array<{item: FileTreeItem, index: number}> = [];
     items.forEach((item, index) => {
       if (item.priority === priority &&
-          this.evaluateCondition(condition, path.basename(item.resourceUri.fsPath), item.type) &&
+          this.evaluateCondition(condition, path.basename(item.resourceUri.fsPath), item.type, path.basename(path.dirname(item.resourceUri.fsPath))) &&
           index !== referenceIndex) {
         matchingItems.push({ item, index });
       }

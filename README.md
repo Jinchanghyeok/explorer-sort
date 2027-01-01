@@ -50,7 +50,7 @@ Ideal for maintaining structured architectures like FSD (Feature-Sliced Design):
 }
 ```
 
-**Note**: In this example, `features` has the same priority as `widgets` (998) so the offset can position it after `widgets`. If `features` had priority 997, it would never appear above `entities` (priority 996) regardless of offset.
+**Note**: In this example, `features` has the same priority as `widgets` (998) so the offset can position it after `widgets`. If `features` had priority 997, it would sort above `entities` (priority 996) regardless of offset.
 
 ## 📦 Installation
 
@@ -82,7 +82,7 @@ npm run compile
 
 ### For Users
 
-*Coming soon to VS Code Marketplace*
+*Install [Explorer Sort from the VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jinchanghyeok.explorer-sort).*
 
 ## 🚀 Usage
 
@@ -168,10 +168,13 @@ Available expressions for priority conditions:
 "name.startsWith('test')"
 "name.endsWith('.ts')"
 "name.includes('component')"
+"name.equalToFolderNameAndEndsWith('.tsx')"
 
 // Regex matching
 "/^[A-Z]/.test(name)"
 ```
+
+The folder-name condition matches a file whose name is its immediate parent folder's name plus the specified suffix (for example, `users/users.tsx`). It does not match directories or `users/users.test.tsx` unless you explicitly specify that suffix.
 
 ### Offset Positioning
 

@@ -17,3 +17,4 @@ node_modules/**/.eslintrc*
 node_modules/**/.jshintrc
 node_modules/**/.npmignore
 node_modules/**/.travis.yml
+tests/**

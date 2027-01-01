@@ -65,14 +65,11 @@ export function activate(context: vscode.ExtensionContext) {
       vscode.commands.executeCommand('workbench.actions.treeView.explorerSort.collapseAll')),
     
     vscode.commands.registerCommand('explorerSort.openFile', async (uri: vscode.Uri) => {
-      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+      await vscode.commands.executeCommand('vscode.open', uri);
     }),
     
     vscode.commands.registerCommand('explorerSort.openToSide', async (item: FileTreeItem) => {
-      await vscode.window.showTextDocument(
-        await vscode.workspace.openTextDocument(item.resourceUri), 
-        vscode.ViewColumn.Beside
-      );
+      await vscode.commands.executeCommand('vscode.open', item.resourceUri, vscode.ViewColumn.Beside);
     }),
     
     vscode.commands.registerCommand('explorerSort.openWith', (item: FileTreeItem) => 
@@ -93,13 +90,38 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('explorerSort.newFile', async (item?: FileTreeItem) => {
       const dir = item?.type === 'directory' ? item.resourceUri.fsPath : workspaceRoot;
       const name = await vscode.window.showInputBox({ prompt: I18n.t('prompts.fileName') });
-      if (name) {
-        const p = path.join(dir, name);
-        fs.writeFileSync(p, '');
-        treeProvider.refresh();
-        await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(vscode.Uri.file(p)));
-        vscode.window.showInformationMessage(I18n.t('messages.fileCreated', name));
+      if (!name) return;
+
+      const p = path.resolve(dir, name);
+      const relative = path.relative(dir, p);
+
+      // Add File accepts relative paths, not absolute paths or lexical escapes.
+      if (
+        !name.trim() ||
+        path.isAbsolute(name) ||
+        !relative ||
+        relative === '..' ||
+        relative.startsWith('..' + path.sep) ||
+        path.isAbsolute(relative) ||
+        name.endsWith('/') ||
+        name.endsWith(path.sep)
+      ) {
+        vscode.window.showErrorMessage(I18n.t('messages.invalidFilePath'));
+        return;
       }
+
+      try {
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        // Never truncate a file when the requested name already exists.
+        fs.writeFileSync(p, '', { flag: 'wx' });
+      } catch (error) {
+        vscode.window.showErrorMessage(I18n.t('messages.fileCreateFailed', name, String(error)));
+        return;
+      }
+
+      treeProvider.refresh();
+      await vscode.commands.executeCommand('vscode.open', vscode.Uri.file(p));
+      vscode.window.showInformationMessage(I18n.t('messages.fileCreated', name));
     }),
     
     vscode.commands.registerCommand('explorerSort.newFolder', async (item?: FileTreeItem) => {
